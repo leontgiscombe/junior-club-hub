@@ -51,6 +51,10 @@ export const sentryOptions = (dsn: string) => ({
   sendDefaultPii: false,
   // errors only, no performance tracing
   tracesSampleRate: 0,
+  // harmless noise: a page change starting before the last one's slide has
+  // finished (the browser cancels the old one), and Apple's map code tripping
+  // over its own numbers mid-drag (nothing in this app's code is involved)
+  ignoreErrors: [/Old view transition aborted by new view transition/, /\[MapKit\] Expected a number for/],
   beforeSend: scrubEvent,
   beforeBreadcrumb: scrubBreadcrumb,
 });

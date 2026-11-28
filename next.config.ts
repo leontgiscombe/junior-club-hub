@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 const nextConfig: NextConfig = {
   // Pages slide in and out as a phone app's do, through the browser's View
@@ -42,4 +43,16 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Sentry's build step uploads the browser code's source maps, so error reports
+// show the real file and line rather than minified chunks. It needs
+// SENTRY_AUTH_TOKEN (an organization token from sentry.io, Settings → Auth
+// Tokens) in the build's environment; without it the build carries on with no
+// upload. The maps are deleted after upload, so they're never served publicly.
+export default withSentryConfig(nextConfig, {
+  org: "grassroots-club-hub",
+  project: "javascript-nextjs",
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  widenClientFileUpload: true,
+  telemetry: false,
+  silent: !process.env.SENTRY_AUTH_TOKEN,
+});
