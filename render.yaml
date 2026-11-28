@@ -66,6 +66,10 @@ services:
       # optional: error reports to Sentry (the project's DSN, from sentry.io)
       - key: SENTRY_DSN
         sync: false
+      # optional: a Sentry organization auth token (sentry.io → Settings → Auth
+      # Tokens), so the build uploads source maps and error reports show real code
+      - key: SENTRY_AUTH_TOKEN
+        sync: false
       # club subscriptions through RevenueCat (docs/SUBSCRIPTIONS.md): its secret
       # API key, the Authorization value its webhook sends, and the website's
       # Web Purchase Link (without the customer id on the end); and its Apple
