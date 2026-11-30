@@ -18,7 +18,7 @@ import { checkImage, saveClubChanges, saveImage, saveTeams, type ImageSlot, type
 import { sendEmail, simpleEmail } from "@/lib/email";
 import { operator } from "@/lib/legal";
 import { PLATFORM_NAME, getTenant, platformUrl, tenantUrl } from "@/lib/tenant";
-import { addressProblem, createTenant } from "@/lib/tenants";
+import { addressProblem, createTenant, getTenantRecord } from "@/lib/tenants";
 import { clientIp } from "@/lib/clientIp";
 
 export const dynamic = "force-dynamic";
@@ -89,7 +89,10 @@ export async function POST(req: NextRequest) {
   if (tries === 1) await kv.expire(`platform:signup-ip:${ip}`, 3600);
   if (tries > 5) return NextResponse.json({ error: "Too many sign-ups — try again later" }, { status: 429 });
 
-  if (!(await createTenant({ id: address, name, email, ...(mine ? { ownerTeam: mine } : {}) }))) {
+  // signed up through another club's referral link: that club, if it's a real one (and not itself)
+  const ref = typeof body.ref === "string" ? body.ref.trim().toLowerCase() : "";
+  const referredBy = ref && ref !== address && (await getTenantRecord(ref).catch(() => null)) ? ref : undefined;
+  if (!(await createTenant({ id: address, name, email, ...(mine ? { ownerTeam: mine } : {}), ...(referredBy ? { referredBy } : {}) }))) {
     return NextResponse.json({ error: "That address was just taken — try another" }, { status: 409 });
   }
   await saveClubChanges({ name, fullName: name }, address);

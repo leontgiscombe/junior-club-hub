@@ -1,7 +1,7 @@
 // The clubs on the platform: each one's web address (its id), name, contact
 // email and coach password (scrypt-hashed, never stored as typed). Kept in one
 // platform-wide record outside every club's own data. Server only.
-import { newTrial, type Billing } from "./billing";
+import { REFERRAL_REWARD_DAYS, REFERRED_TRIAL_DAYS, TRIAL_DAYS, billingState, newTrial, type Billing } from "./billing";
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 import { rawKv } from "./kv";
@@ -26,6 +26,10 @@ export type TenantRecord = {
   billing?: Billing;
   /** the team the person who signed the club up coaches (its slug): their account takes it the first time they sign in (lib/people.ts) */
   ownerTeam?: string;
+  /** signed up through another club's referral link: that club's id (lib/referrals.ts) */
+  referredBy?: string;
+  /** when the club that referred it was given its free month — once, when this one first subscribed */
+  referralRewardedAt?: string;
 };
 
 /** A club as the public can see it (find-your-club): no email or password. */
@@ -63,7 +67,7 @@ export async function addressProblem(id: string): Promise<string | null> {
 }
 
 /** Add a club. Returns false if its address was taken meanwhile. */
-export async function createTenant(input: { id: string; name: string; email: string; password?: string; ownerTeam?: string }): Promise<boolean> {
+export async function createTenant(input: { id: string; name: string; email: string; password?: string; ownerTeam?: string; referredBy?: string }): Promise<boolean> {
   const kv = await rawKv();
   if (!kv) throw new Error("Storage isn't set up");
   const salt = randomBytes(16);
@@ -76,8 +80,10 @@ export async function createTenant(input: { id: string; name: string; email: str
     // clubs signed up with accounts have no coach password: a random one nobody knows
     passwordHash: await hash(input.password || randomBytes(24).toString("base64url"), salt),
     ...(input.password ? {} : { noPassword: true as const }),
-    billing: newTrial(),
+    // recommended by another club: a longer trial
+    billing: newTrial(Date.now(), input.referredBy ? REFERRED_TRIAL_DAYS : TRIAL_DAYS),
     ...(input.ownerTeam ? { ownerTeam: input.ownerTeam } : {}),
+    ...(input.referredBy ? { referredBy: input.referredBy } : {}),
   };
   const added = (await kv.hsetnx(TENANTS_KEY, input.id, JSON.stringify(record))) === 1;
   if (added) known.delete(input.id);
@@ -136,8 +142,28 @@ export async function setTenantBilling(id: string, change: { [K in keyof Billing
   }
   // a founding club (no billing) that ends up with nothing set stays a founding club
   if (!record.billing && !Object.keys(billing).length) return billing;
-  await saveRecord({ ...record, billing });
+  // the first time a club that was recommended subscribes, the club that recommended it earns a free month
+  const reward = !!record.referredBy && !record.referralRewardedAt && billingState(billing).kind === "paid";
+  await saveRecord({ ...record, billing, ...(reward ? { referralRewardedAt: new Date().toISOString() } : {}) });
+  if (reward) {
+    const referrer = await getTenantRecord(record.referredBy!);
+    if (referrer?.billing) {
+      await saveRecord({ ...referrer, billing: { ...referrer.billing, bonusDays: (referrer.billing.bonusDays ?? 0) + REFERRAL_REWARD_DAYS } });
+    }
+  }
   return billing;
+}
+
+/** The clubs `id` has recommended that signed up, newest first. */
+export async function referralsOf(id: string): Promise<{ name: string; joinedAt: string; subscribed: boolean }[]> {
+  const kv = await rawKv();
+  if (!kv) return [];
+  const all = (await kv.hgetall<Record<string, unknown>>(TENANTS_KEY)) ?? {};
+  return Object.values(all)
+    .map((v) => (typeof v === "string" ? (JSON.parse(v) as TenantRecord) : (v as TenantRecord)))
+    .filter((t) => t.referredBy === id)
+    .map((t) => ({ name: t.name, joinedAt: t.createdAt, subscribed: !!t.referralRewardedAt }))
+    .sort((a, b) => b.joinedAt.localeCompare(a.joinedAt));
 }
 
 /** Change a club's contact email. */

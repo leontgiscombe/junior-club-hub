@@ -8,10 +8,10 @@ import QRCode from "qrcode";
 import { TopBar } from "../../components/SettingsUI";
 import ShareImage from "../../components/ShareImage";
 import { readAccess, showCode } from "@/lib/access";
-import { TRIAL_DAYS } from "@/lib/billing";
+import { REFERRED_TRIAL_DAYS, TRIAL_DAYS } from "@/lib/billing";
 import { BRAND_SITE } from "@/lib/brand";
 import { getClub } from "@/lib/settings";
-import { platformUrl, tenantUrl } from "@/lib/tenant";
+import { DEFAULT_TENANT, platformUrl, rootDomain, tenantUrl } from "@/lib/tenant";
 import { coachViewer } from "../fixtures/load";
 import Flyer, { FLYER_H, FLYER_W, type FlyerKind } from "./Flyer";
 import PrintButton from "./PrintButton";
@@ -28,11 +28,13 @@ export default async function Promote({ searchParams }: { searchParams: Promise<
   const [club, access] = await Promise.all([getClub(), readAccess(v.tenant).catch(() => ({ code: null }))]);
   // where the QR code goes: the club's own join page (with its code), or the platform's site
   const site = platformUrl("/").startsWith("http") ? platformUrl("/") : `https://${BRAND_SITE}/`;
-  const target = kind === "club" ? (access.code ? tenantUrl(v.tenant, `/join?code=${access.code}`) : tenantUrl(v.tenant, "/")) : site;
+  // the other clubs' flyer goes through this club's referral link (app/admin/recommend), when it has one
+  const referral = rootDomain() && v.tenant !== DEFAULT_TENANT ? platformUrl(`/signup?ref=${encodeURIComponent(v.tenant)}`) : "";
+  const target = kind === "club" ? (access.code ? tenantUrl(v.tenant, `/join?code=${access.code}`) : tenantUrl(v.tenant, "/")) : referral || site;
   const url = target.startsWith("http") ? target : `https://${BRAND_SITE}${target}`;
   const qr = await QRCode.toDataURL(url, { margin: 1, width: 660, errorCorrectionLevel: "M" });
   const flyer = (
-    <Flyer kind={kind} clubName={club.name} crest={club.crest.src} qr={qr} code={access.code ? showCode(access.code) : null} trialDays={TRIAL_DAYS} />
+    <Flyer kind={kind} clubName={club.name} crest={club.crest.src} qr={qr} code={access.code ? showCode(access.code) : null} trialDays={referral ? REFERRED_TRIAL_DAYS : TRIAL_DAYS} />
   );
   const tab = (on: boolean) => `rounded-xl py-2 text-center text-sm font-bold ${on ? "bg-white shadow-sm dark:bg-[#2c2c2e]" : "text-gray-600 dark:text-gray-300"}`;
   const button = "press flex flex-1 items-center justify-center gap-2 rounded-2xl py-3.5 font-bold disabled:opacity-60";

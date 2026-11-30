@@ -30,6 +30,7 @@ const TILE: Record<string, { colour: string; icon: React.ReactNode }> = {
   "/admin/kit": { colour: TILE_COLOURS.kit, icon: <path d="M8 3 4 5.5 2.5 10l3 1.2V21h13v-9.8l3-1.2L20 5.5 16 3a4 4 0 0 1-8 0z" /> },
   "/admin/members": { colour: TILE_COLOURS.members, icon: <><circle cx="9" cy="8" r="3.2" /><path d="M3 19a6 6 0 0 1 12 0M19 8v6M16 11h6" /></> },
   "/admin/settings": { colour: TILE_COLOURS.settings, icon: <><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></> },
+  "/admin/recommend": { colour: TILE_COLOURS.promote, icon: <><path d="M20 12v9H4v-9" /><path d="M2 7h20v5H2zM12 21V7" /><path d="M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z" /></> },
   "/admin/promote": { colour: TILE_COLOURS.promote, icon: <><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z" /><path d="M15 9a3 3 0 0 1 0 6M18 6a7 7 0 0 1 0 12" /></> },
   "/admin/help": { colour: TILE_COLOURS.help, icon: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.5V14M12 17.5v.01" /></> },
 };
@@ -120,6 +121,13 @@ const TOOLS: {
     icon: "⚙️",
     title: "Settings",
     body: "The club's name, crest, slogan and season, and its teams.",
+  },
+  {
+    path: "/admin/recommend",
+    icon: "🎁",
+    title: "Recommend a club",
+    short: "Recommend",
+    body: "Your link for other clubs: they get 60 days free, you get a free month when they subscribe.",
   },
   {
     path: "/admin/promote",

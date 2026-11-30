@@ -36,7 +36,18 @@ type Step = "club" | "crest" | "kit" | "team" | "formation" | "training" | "fa" 
 const PARTS = ["Your club", "Crest & kit", "Teams", "Your team", "Your email"];
 const partOf = (s: Step) => (s === "club" ? 0 : s === "crest" || s === "kit" ? 1 : s === "mine" ? 3 : s === "you" ? 4 : 2);
 
-export default function SignupForm({ rootDomain, appView = false }: { rootDomain: string; appView?: boolean }) {
+export default function SignupForm({
+  rootDomain,
+  appView = false,
+  referredBy,
+  trialDays = 30,
+}: {
+  rootDomain: string;
+  appView?: boolean;
+  /** signing up through a club's referral link (lib/referrals.ts): that club */
+  referredBy?: { id: string; name: string };
+  trialDays?: number;
+}) {
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [addressTouched, setAddressTouched] = useState(false);
@@ -123,6 +134,7 @@ export default function SignupForm({ rootDomain, appView = false }: { rootDomain
           ...pictures,
           email,
           website,
+          ...(referredBy ? { ref: referredBy.id } : {}),
           agreed,
         }),
       });
@@ -540,7 +552,7 @@ export default function SignupForm({ rootDomain, appView = false }: { rootDomain
       {step === "club" && (
         // in the App Store app the plans and their prices come from the App Store, later on
         <p className="text-center text-sm text-gray-500">
-          {appView ? "30 days free, with everything included — no card needed." : "30 days free, no card needed. Then from £4.99 a month, by how many teams you have."}
+          {appView ? `${trialDays} days free, with everything included — no card needed.` : `${trialDays} days free, no card needed. Then from £4.99 a month, by how many teams you have.`}
         </p>
       )}
     </form>
