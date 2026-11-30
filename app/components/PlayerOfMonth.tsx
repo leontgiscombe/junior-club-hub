@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toBlob, toPng } from "html-to-image";
+import { MadeWith } from "@/lib/brand";
 import { CLUB as CONFIG } from "@/club.config";
 import { useClub } from "./ClubProvider";
 import { useTeams } from "./ClubProvider";
@@ -1033,6 +1034,11 @@ function Poster({
             {winnerName}!
           </div>
         </div>
+      </div>
+
+      {/* where it was made, for whoever it's shared with (lib/brand.tsx) */}
+      <div style={{ position: "absolute", right: 36, bottom: 104 }}>
+        <MadeWith scale={0.85} />
       </div>
 
       {/* slogan */}

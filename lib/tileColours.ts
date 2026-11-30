@@ -19,6 +19,7 @@ export const TILE_COLOURS = {
   spending: "bg-purple-700",
   settings: "bg-gray-500",
   help: "bg-gray-500",
+  promote: "bg-orange-600",
   account: "bg-gray-500",
   coach: "bg-gray-800 dark:bg-gray-600",
 } as const;

@@ -12,11 +12,12 @@ import { listPeople } from "@/lib/people";
 import { getClub } from "@/lib/settings";
 import { teamFormat, teamFormation } from "@/lib/clubSettings";
 import { deadlinePassed, familiesOf, hostsFor, invitedOf, lineupSlots, myPlayersIn, readReplies, squadOf, tally, type Reply } from "@/lib/fixtures";
-import { dayWords, deadlineWords, fixtureTeamName, gameTitle, ukToday } from "@/lib/fixtureFormat";
+import { dayWords, deadlineWords, fixtureTeamName, fixtureWhen, gameTitle, ukToday } from "@/lib/fixtureFormat";
 import { LineupEditor, MoreActions, ReplyToggle, ScoreEditor, SendButton } from "../../../fixtures/FixtureControls";
 import { Avatar, CalledOff, GameDetails, GameHero, card, heading, sub } from "../../../fixtures/GameParts";
 import { coachViewer } from "../load";
 import ChildReplies from "../../../fixtures/ChildReplies";
+import ShareResult from "../../../fixtures/ShareResult";
 import { LINEUP_FORMATIONS, isLineupFormation, sizeOfFormat } from "@/lib/lineups";
 import { playerPhotoVersions } from "@/lib/playerPhoto";
 
@@ -38,7 +39,8 @@ export default async function CoachGame({ params, searchParams }: { params: Prom
 
   const team = v.teams.find((t) => t.slug === match.team)!;
   // written like the opposition: "Pudsey Juniors U10 Greens"
-  const ourName = fixtureTeamName((await getClub()).name, team);
+  const club = await getClub();
+  const ourName = fixtureTeamName(club.name, team);
   const today = ukToday();
   const [squad, replies, people] = await Promise.all([
     squadOf(match.team).catch(() => []),
@@ -89,6 +91,7 @@ export default async function CoachGame({ params, searchParams }: { params: Prom
         {tab === "overview" && (
           <>
             <GameHero match={match} teamName={ourName} today={today} />
+            <ShareResult match={match} teamName={ourName} crest={club.crest.src} clubName={club.name} />
             <CalledOff match={match} />
 
             {/* a coach who's a parent too: their own child's answer, first */}
@@ -267,6 +270,11 @@ export default async function CoachGame({ params, searchParams }: { params: Prom
                 <Lineup
                   match={match}
                   team={team}
+                  share={{
+                    title: match.kind === "tournament" ? `${ourName}: ${match.opponent}` : `${ourName} vs ${match.opponent}`,
+                    when: fixtureWhen(match),
+                    crest: club.crest.src,
+                  }}
                   invited={invited.map((p) => ({
                     id: p.id,
                     name: p.name,
@@ -290,10 +298,12 @@ function Lineup({
   match,
   team,
   invited,
+  share,
 }: {
   match: NonNullable<Awaited<ReturnType<typeof getMatch>>>;
   team: Parameters<typeof teamFormat>[0] & Parameters<typeof teamFormation>[0];
   invited: { id: string; name: string; answer: "yes" | "no" | null; photo?: string }[];
+  share: { title: string; when: string; crest: string };
 }) {
   // the saved line-up's formation; else the team's own shape, if its size has it; else that size's usual one
   const usual = LINEUP_FORMATIONS[sizeOfFormat(teamFormat(team))] ?? LINEUP_FORMATIONS[7];
@@ -310,6 +320,7 @@ function Lineup({
       initialSpots={formation === "custom" ? match.lineup?.spots ?? [] : []}
       slotsFor={Object.fromEntries(all.map((f) => [f, lineupSlots(f)]))}
       squad={invited}
+      share={share}
     />
   );
 }

@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { ask, askText, toast } from "@/lib/dialog";
 import { haptic } from "@/lib/haptics";
+import { MadeWith } from "@/lib/brand";
+import ShareImage from "../components/ShareImage";
 
 type Answer = "yes" | "no" | null;
 
@@ -275,6 +277,7 @@ export function LineupEditor({
   initialSpots = [],
   slotsFor,
   squad,
+  share,
 }: {
   matchId: string;
   /** the formations for each team size (lib/lineups.ts) */
@@ -285,6 +288,8 @@ export function LineupEditor({
   initialSpots?: Spot[];
   slotsFor: Record<string, Slot[]>;
   squad: SquadPlayer[];
+  /** for "Share line-up": the game, its day and the club's crest */
+  share?: { title: string; when: string; crest: string };
 }) {
   const router = useRouter();
   const [formation, setFormation] = useState(initialFormation);
@@ -523,9 +528,117 @@ export function LineupEditor({
         </p>
       )}
 
+      {/* the line-up as a picture, for the team's chat (with who's on the bench) */}
+      {share && slots.some(Boolean) && (
+        <ShareImage
+          label="Share line-up"
+          title={`Line-up: ${share.title}`}
+          fileName="line-up.png"
+          width={1080}
+          height={1350}
+          className="press flex items-center justify-center gap-2 rounded-2xl bg-gray-100 py-3 text-sm font-bold text-gray-900 disabled:opacity-60 dark:bg-white/10 dark:text-gray-50"
+        >
+          <LineupCard share={share} where={where} labels={labels} players={slots.map((id) => byId.get(id) ?? null)} bench={bench} />
+        </ShareImage>
+      )}
+
       <button type="button" disabled={busy || !dirty} onClick={save} className="press rounded-2xl bg-green-700 py-3 text-sm font-bold text-white disabled:opacity-40">
         {busy ? "Saving…" : dirty ? "Save line-up" : initialSlots.some(Boolean) ? "Line-up saved" : "Tap a position to start"}
       </button>
+    </div>
+  );
+}
+
+/** "Share line-up": the pitch with each player's photo (or initials) and name, the subs, the game, and the "Made with" badge. 1080 × 1350. */
+function LineupCard({
+  share,
+  where,
+  labels,
+  players,
+  bench,
+}: {
+  share: { title: string; when: string; crest: string };
+  where: Spot[];
+  labels: string[];
+  players: (SquadPlayer | null)[];
+  bench: SquadPlayer[];
+}) {
+  const short = (name: string) => {
+    const [first, ...rest] = name.split(/\s+/);
+    return rest.length ? `${first} ${rest[rest.length - 1][0]}` : first;
+  };
+  const PITCH = { left: 60, top: 230, width: 960, height: 920 };
+  return (
+    <div
+      style={{
+        width: 1080,
+        height: 1350,
+        position: "relative",
+        background: "linear-gradient(160deg, #064e3b, #022c22)",
+        color: "white",
+        fontFamily: "-apple-system, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif",
+      }}
+    >
+      <div style={{ position: "absolute", left: 60, right: 60, top: 56, display: "flex", alignItems: "center", gap: 24 }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={share.crest} alt="" style={{ width: 110, height: 110, objectFit: "contain" }} />
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: 6, color: "#fde047" }}>LINE-UP</div>
+          <div style={{ fontSize: share.title.length > 44 ? 34 : 42, fontWeight: 900, lineHeight: 1.1 }}>{share.title}</div>
+          <div style={{ fontSize: 26, fontWeight: 600, opacity: 0.8, marginTop: 6 }}>{share.when}</div>
+        </div>
+      </div>
+
+      {/* the pitch, our goal at the bottom */}
+      <div style={{ position: "absolute", ...PITCH, borderRadius: 28, overflow: "hidden", background: "linear-gradient(#047857, #065f46)" }}>
+        {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
+          <div key={i} style={{ position: "absolute", left: 0, right: 0, top: i * 92, height: 46, background: "rgba(255,255,255,0.04)" }} />
+        ))}
+        <div style={{ position: "absolute", inset: 24, border: "3px solid rgba(255,255,255,0.5)", borderRadius: 6 }} />
+        <div style={{ position: "absolute", left: 24, right: 24, top: "50%", borderTop: "3px solid rgba(255,255,255,0.5)" }} />
+        <div style={{ position: "absolute", left: "50%", top: "50%", width: 180, height: 180, marginLeft: -90, marginTop: -90, border: "3px solid rgba(255,255,255,0.5)", borderRadius: "50%" }} />
+        <div style={{ position: "absolute", left: "28%", right: "28%", bottom: 24, height: 130, border: "3px solid rgba(255,255,255,0.5)", borderBottom: 0 }} />
+        <div style={{ position: "absolute", left: "28%", right: "28%", top: 24, height: 130, border: "3px solid rgba(255,255,255,0.5)", borderTop: 0 }} />
+        {where.map((sp, i) => {
+          const p = players[i];
+          return (
+            <div key={i} style={{ position: "absolute", left: `${sp.x}%`, top: `${sp.y}%`, transform: "translate(-50%, -50%)", display: "flex", flexDirection: "column", alignItems: "center", gap: 8, width: 190 }}>
+              {p?.photo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={p.photo} alt="" style={{ width: 96, height: 96, borderRadius: "50%", objectFit: "cover", border: `5px solid ${i === 0 ? "#fbbf24" : "white"}` }} />
+              ) : (
+                <div
+                  style={{
+                    width: 96,
+                    height: 96,
+                    borderRadius: "50%",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: 34,
+                    fontWeight: 900,
+                    background: p ? (i === 0 ? "#fbbf24" : "white") : "transparent",
+                    color: i === 0 ? "#451a03" : "#065f46",
+                    border: p ? "none" : "4px dashed rgba(255,255,255,0.6)",
+                  }}
+                >
+                  {p ? p.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("") : ""}
+                </div>
+              )}
+              <div style={{ fontSize: 26, fontWeight: 800, padding: "4px 12px", borderRadius: 10, background: "rgba(0,0,0,0.45)", whiteSpace: "nowrap" }}>
+                {p ? short(p.name) : labels[i]}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div style={{ position: "absolute", left: 60, right: 60, top: 1172, fontSize: 26, fontWeight: 600, opacity: 0.9, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        {bench.length ? <><b>Subs:</b> {bench.map((p) => short(p.name)).join(", ")}</> : ""}
+      </div>
+      <div style={{ position: "absolute", left: 60, bottom: 44 }}>
+        <MadeWith scale={0.95} />
+      </div>
     </div>
   );
 }
