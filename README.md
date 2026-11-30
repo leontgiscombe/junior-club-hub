@@ -71,6 +71,10 @@ Upstash Redis database, set up for a club from one settings file.
   missing (the meet time, an away ground) and sends it. When Full-Time moves a
   game families have already had, the meet time moves with the kick-off and
   they're told.
+- **Sharing**: every picture the hub makes for sharing (Player of the Month,
+  a game's result, a line-up) carries a small "Made with Grassroots Club Hub ·
+  grassroots-club-hub.co.uk" badge (`lib/brand.tsx`; `PLATFORM_NAME` and
+  `ROOT_DOMAIN` set it), so whoever it's shared with sees where it came from.
 - **Results** (`/results`): scores, tables and top scorers for parents
   (`publicResults` turns it off for non-competitive football).
 - **End of Season Awards** (`/awards`): approved parents vote for their children's
@@ -107,6 +111,9 @@ Upstash Redis database, set up for a club from one settings file.
   - **Members**: searchable team directory, Approvals and Access views.
   - **Season Awards**: award setup, private results and parent visibility controls
     on separate views, with one award opened at a time.
+  - **Posters & flyers**: printable A5 flyers with a QR code, one for the
+    club's families to join and one recommending the hub to other clubs;
+    each prints, or saves as a picture to share.
   - **Help**: a searchable topic index opening one article at a time.
 - **Financial Admin** (`/finance`): each team's subs, payments, parent contacts
   and spending, encrypted in the browser with the team's own password, plus

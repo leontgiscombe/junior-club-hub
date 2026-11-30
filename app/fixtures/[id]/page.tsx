@@ -10,6 +10,7 @@ import { deadlinePassed, invitedOf, myPlayersIn, readReplies, squadOf } from "@/
 import { fixtureTeamName, gameTitle, ukToday } from "@/lib/fixtureFormat";
 import { fixturesViewer } from "../viewer";
 import ChildReplies from "../ChildReplies";
+import ShareResult from "../ShareResult";
 import { CalledOff, GameDetails, GameHero } from "../GameParts";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +29,8 @@ export default async function GamePage({ params }: { params: Promise<{ id: strin
 
   const team = v.teams.find((t) => t.slug === match.team)!;
   // written like the opposition: "Pudsey Juniors U10 Greens"
-  const ourName = fixtureTeamName((await getClub()).name, team);
+  const club = await getClub();
+  const ourName = fixtureTeamName(club.name, team);
   const today = ukToday();
   const [squad, replies] = await Promise.all([
     squadOf(match.team).catch(() => []),
@@ -44,6 +46,7 @@ export default async function GamePage({ params }: { params: Promise<{ id: strin
       <TopBar title={gameTitle(match)} href="/fixtures" />
       <div className="mx-auto flex max-w-xl flex-col gap-5 px-4">
         <GameHero match={match} teamName={ourName} today={today} />
+        <ShareResult match={match} teamName={ourName} crest={club.crest.src} clubName={club.name} />
         <CalledOff match={match} />
 
         {/* the one thing a family is asked */}
