@@ -240,7 +240,8 @@ export default function FixtureWizard({
   const title = v.type === "tournament" ? v.opponent || "Tournament" : `${ourName} vs ${v.opponent || "…"}`;
 
   return (
-    <div className="fixture-wizard flex flex-col gap-5 pb-32">
+    // room at the bottom for the Back / Next bar, the phone's home bar included, so nothing has to sit behind it
+    <div className="fixture-wizard flex flex-col gap-5 pb-[calc(10rem+env(safe-area-inset-bottom))]">
       {/* a game half set up: pulling the page down mustn't reload it and lose what's typed (public/app-feel.js) */}
       <span hidden data-unsaved />
       {/* where they are */}

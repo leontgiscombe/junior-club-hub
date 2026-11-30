@@ -277,3 +277,11 @@ input[type="datetime-local"]::-webkit-date-and-time-value {
   text-align: left;
   margin: 0;
 }
+
+/* in the fixture steps, a button scrolled to (or focused) stops clear of the Back / Next bar */
+.fixture-wizard button,
+.fixture-wizard input,
+.fixture-wizard select,
+.fixture-wizard textarea {
+  scroll-margin-bottom: calc(8rem + env(safe-area-inset-bottom));
+}
