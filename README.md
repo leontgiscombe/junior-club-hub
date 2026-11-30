@@ -117,7 +117,12 @@ Upstash Redis database, set up for a club from one settings file.
   - **Help**: a searchable topic index opening one article at a time.
 - **Financial Admin** (`/finance`): each team's subs, payments, parent contacts
   and spending, encrypted in the browser with the team's own password, plus
-  monthly reminder notifications.
+  monthly reminder notifications. Each team's ⋯ menu (In & Out) has a
+  **Season Summary for Families**: what was raised (subs, fundraising,
+  sponsorship…) and what it paid for, as bars and the biggest items, with an
+  optional message from the coaches; totals only, no one's payments. It prints
+  or saves as a picture. **Download Spreadsheet (CSV)** gives every entry and
+  each month's subs, for the committee or a grant application.
 
 ## Setting it up for a club
 

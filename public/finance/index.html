@@ -247,7 +247,27 @@
   .report-body tr.tot td { font-weight: 800; border-top: 2px solid #111827; border-bottom: none; }
   .report-body .pos { color: #166534; font-weight: 700; }
   .report-body .neg { color: #dc2626; font-weight: 700; }
+  /* the season summary for families: where the money came from and went */
+  .fs-hero { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0 6px; }
+  .fs-stat { border-radius: 16px; padding: 14px; background: #f0fdf4; }
+  .fs-stat b { display: block; font-size: 26px; font-weight: 900; color: #14532d; font-variant-numeric: tabular-nums; }
+  .fs-stat span { font-size: 12px; font-weight: 700; color: #166534; text-transform: uppercase; letter-spacing: .4px; }
+  .fs-stat.out { background: #eff6ff; } .fs-stat.out b { color: #1e3a8a; } .fs-stat.out span { color: #1d4ed8; }
+  .fs-stat.left { background: #f9fafb; } .fs-stat.left b { color: #111827; } .fs-stat.left span { color: #4b5563; }
+  .fs-bar { margin: 10px 0; }
+  .fs-bar-top { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 600; color: #111827; }
+  .fs-bar-top em { font-style: normal; color: #6b7280; font-weight: 500; }
+  .fs-track { height: 12px; border-radius: 99px; background: #f3f4f6; margin-top: 5px; overflow: hidden; }
+  .fs-fill { height: 100%; border-radius: 99px; background: #16a34a; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .fs-fill.out { background: #2563eb; }
+  .fs-items { margin: 8px 0 0; padding: 0; list-style: none; }
+  .fs-items li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #e5e7eb; font-size: 14px; color: #111827; }
+  .fs-note-edit { width: 100%; min-height: 84px; margin-top: 8px; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 12px; font: inherit; font-size: 14px; color: #111827; background: #fff; }
+  .fs-note { white-space: pre-line; font-size: 15px; line-height: 1.45; color: #111827; background: #f9fafb; border-radius: 14px; padding: 14px 16px; margin-top: 8px; }
+  .fs-made { margin-top: 28px; font-size: 12px; color: #6b7280; }
   @media print {
+    .fs-note-edit, .fs-note-hint { display: none !important; }
+    .fs-stat { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     nav.tabs, .actions, .round-btn, .hub-head, .wa, .no-num { display: none !important; }
     body { background: #fff; }
     .group, .card { border: 1px solid #e5e7eb; }
@@ -427,7 +447,7 @@
       <div class="actions">
         <button class="btn btn-primary grow" id="add-expense-btn">Add Money In or Out</button>
         <div class="more"><button class="icon-btn more-btn" aria-label="More" aria-haspopup="true">&bull;&bull;&bull;</button>
-          <div class="more-menu"><button id="season-report-btn">Season Report</button></div>
+          <div class="more-menu"><button id="family-summary-btn">Season Summary for Families</button><button id="season-report-btn">Treasurer&rsquo;s Report</button><button id="csv-btn">Download Spreadsheet (CSV)</button></div>
         </div>
       </div>
     </div>
@@ -515,6 +535,7 @@
 <!-- MODAL -->
 <div class="report-overlay" id="report-overlay">
   <div class="report-actions">
+    <button class="btn" id="summary-picture" hidden>📷 Save Picture</button>
     <button class="btn btn-primary" id="report-print">🖨 Print / Save as PDF</button>
     <button class="btn" id="report-close">Close</button>
   </div>
@@ -926,11 +947,182 @@
       + '<div class="report-meta" style="margin-top:24px">'+esc(CLUB.fullName)+' subs tracker</div>';
   }
   function openReport(){
+    $("#summary-picture").hidden = true;
     $("#report-body").innerHTML = buildReport();
     document.body.classList.add('report-open');
     $("#report-overlay").classList.add('open');
     window.scrollTo(0,0);
   }
+  // ---- The season summary for families: how much the team raised and what it
+  // paid for, to show parents, sponsors and the committee. Totals only — no
+  // player's name or payments. Prints, or saves as a picture for the team's
+  // chat; the coaches' message is kept with the team's (encrypted) data.
+  const PLATFORM = 'Grassroots Club Hub';
+  // the platform's address: this club's, without the club ("pudsey.grassroots-club-hub.co.uk" → "grassroots-club-hub.co.uk")
+  // (on any other address — the host's own, a computer trying it out — the platform's)
+  const platformSite = () => {
+    const parts = location.hostname.replace(/^www\./,'').split('.');
+    return parts.length >= 3 && /club-hub/.test(parts.slice(1).join('.')) ? parts.slice(1).join('.') : 'grassroots-club-hub.co.uk';
+  };
+  function familyFigures(){
+    const subs = totalCollectedSubs();
+    const inc = {}, out = {}, items = [];
+    state.expenses.forEach(e=>{
+      const amt = Number(e.amount)||0; if(!amt) return;
+      const c = e.category || 'Other';
+      if(e.type==='income') inc[c] = (inc[c]||0) + amt;
+      else { out[c] = (out[c]||0) + amt; items.push({ what: e.desc || c, amt }); }
+    });
+    const sources = [ ...(subs > 0 ? [['Subs', subs]] : []), ...Object.entries(inc) ].sort((a,b)=>b[1]-a[1]);
+    const spends = Object.entries(out).sort((a,b)=>b[1]-a[1]);
+    const raised = sources.reduce((t,x)=>t+x[1],0);
+    const spent = spends.reduce((t,x)=>t+x[1],0);
+    items.sort((a,b)=>b.amt-a.amt);
+    return { sources, spends, raised, spent, left: raised - spent, items: items.slice(0, 8) };
+  }
+  function bars(list, total, cls){
+    if(!list.length) return '<p class="muted" style="color:#6b7280">Nothing recorded yet.</p>';
+    return list.map(([name, amt])=>{
+      const pc = total > 0 ? Math.round(amt / total * 100) : 0;
+      return '<div class="fs-bar"><div class="fs-bar-top"><span>'+esc(name)+'</span><span>'+money(amt)+' <em>· '+pc+'%</em></span></div>'
+        + '<div class="fs-track"><div class="fs-fill '+(cls||'')+'" style="width:'+Math.max(pc, 1)+'%"></div></div></div>';
+    }).join('');
+  }
+  function buildFamilySummary(){
+    const f = familyFigures();
+    const months = seasonMonths();
+    const period = months.length ? (fmtMonthShort(months[0]) + ' – ' + fmtMonthShort(months[months.length-1])) : '';
+    const note = (state.settings.summaryNote || '').trim();
+    return ''
+      + '<div style="display:flex;align-items:center;gap:14px"><img src="'+esc(CLUB.crest || '/club-crest.png')+'" alt="" style="width:64px;height:64px;object-fit:contain">'
+      + '<div><h1>'+esc(teamLabel())+'</h1><div class="report-meta">Season '+esc(state.settings.season||'')+(period?' · '+period:'')+' · where the money came from, and what it paid for</div></div></div>'
+      + '<div class="fs-hero">'
+      + '<div class="fs-stat"><span>Raised</span><b>'+money(f.raised)+'</b></div>'
+      + '<div class="fs-stat out"><span>Spent on the players</span><b>'+money(f.spent)+'</b></div>'
+      + '<div class="fs-stat left"><span>'+(f.left>=0?'Carried forward':'Short by')+'</span><b>'+money(Math.abs(f.left))+'</b></div>'
+      + '</div>'
+      + '<h2>Where it came from</h2>' + bars(f.sources, f.raised)
+      + '<h2>What it paid for</h2>' + bars(f.spends, f.spent, 'out')
+      + (f.items.length ? '<h2>The biggest things it bought</h2><ul class="fs-items">' + f.items.map(i=>'<li><span>'+esc(i.what)+'</span><b>'+money(i.amt)+'</b></li>').join('') + '</ul>' : '')
+      + '<h2>A message from the coaches</h2>'
+      + '<textarea class="fs-note-edit" id="fs-note-edit" maxlength="600" placeholder="e.g. Thank you to every family who helped at the summer fun day — you bought the new goals and the end-of-season trophies.">'+esc(note)+'</textarea>'
+      + '<p class="fs-note-hint" style="font-size:12px;color:#6b7280;margin:4px 0 0">Optional. Saved with the team’s finances, and shown on the printout and picture.</p>'
+      + '<div class="fs-note" id="fs-note" '+(note?'':'hidden')+'>'+esc(note)+'</div>'
+      + '<div class="fs-made">Made with '+PLATFORM+' · '+esc(platformSite())+'</div>';
+  }
+  function openFamilySummary(){
+    $("#summary-picture").hidden = false;
+    $("#report-body").innerHTML = buildFamilySummary();
+    document.body.classList.add('report-open');
+    $("#report-overlay").classList.add('open');
+    window.scrollTo(0,0);
+    // the coaches' message: shown as it's typed, saved a moment after
+    let t = null;
+    $("#fs-note-edit").addEventListener('input', e=>{
+      const v = e.target.value;
+      const shown = $("#fs-note"); shown.textContent = v.trim(); shown.hidden = !v.trim();
+      clearTimeout(t);
+      t = setTimeout(()=>{ state.settings.summaryNote = v.trim(); save(); }, 700);
+    });
+  }
+
+  /** Share a file through the phone's share sheet, or download it where there isn't one. */
+  async function shareOrDownload(blob, name, title){
+    const file = new File([blob], name, { type: blob.type });
+    if(navigator.canShare && navigator.canShare({ files: [file] })){
+      try { await navigator.share({ files: [file], title }); } catch(e){}
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 10000);
+  }
+
+  // The summary as a picture (1080 × 1350) for the team's chat: the three
+  // figures, what it paid for, and where it was made.
+  async function summaryPicture(){
+    const f = familyFigures();
+    const W = 1080, H = 1350, c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    const font = (w, px) => w + ' ' + px + 'px -apple-system, "SF Pro Display", "Helvetica Neue", Arial, sans-serif';
+    const grad = g.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, '#15803d'); grad.addColorStop(0.65, '#064e3b'); grad.addColorStop(1, '#022c22');
+    g.fillStyle = grad; g.fillRect(0, 0, W, H);
+    for(let i=0;i<8;i++){ g.fillStyle = 'rgba(255,255,255,0.03)'; g.fillRect(0, i*180, W, 90); }
+    // the crest, if it loads
+    const crest = await new Promise(res=>{ const im = new Image(); im.onload = ()=>res(im); im.onerror = ()=>res(null); im.src = CLUB.crest || '/club-crest.png'; setTimeout(()=>res(null), 4000); });
+    let x = 72;
+    if(crest){ const h = 110, w = crest.width * h / crest.height; g.drawImage(crest, 72, 64, w, h); x = 72 + w + 26; }
+    g.fillStyle = '#fff'; g.font = font(800, 40); g.fillText(teamLabel(), x, 112);
+    g.globalAlpha = .75; g.font = font(600, 28); g.fillText('Season ' + (state.settings.season || ''), x, 156); g.globalAlpha = 1;
+
+    g.fillStyle = '#fde047'; g.font = font(900, 34); g.fillText('OUR SEASON IN NUMBERS', 72, 268);
+    const stat = (label, value, y) => { g.fillStyle = 'rgba(255,255,255,0.8)'; g.font = font(700, 30); g.fillText(label, 72, y); g.fillStyle = '#fff'; g.font = font(900, 92); g.fillText(value, 72, y + 92); };
+    stat('Raised', money(f.raised), 330);
+    stat('Spent on the players', money(f.spent), 500);
+    g.fillStyle = 'rgba(255,255,255,0.8)'; g.font = font(700, 30);
+    g.fillText((f.left >= 0 ? 'Carried forward: ' : 'Short by: ') + money(Math.abs(f.left)), 72, 680);
+
+    g.fillStyle = '#fde047'; g.font = font(900, 34); g.fillText('WHAT IT PAID FOR', 72, 780);
+    // the coaches' message, if there is one, takes the room of the last two categories
+    const note = (state.settings.summaryNote || '').trim();
+    const top = f.spends.slice(0, note ? 3 : 5);
+    const max = top.length ? top[0][1] : 1;
+    top.forEach(([name, amt], i)=>{
+      const y = 830 + i * 82;
+      g.fillStyle = '#fff'; g.font = font(700, 30);
+      const label = name.length > 30 ? name.slice(0, 29) + '…' : name;
+      g.fillText(label, 72, y + 28);
+      g.textAlign = 'right'; g.fillText(money(amt), W - 72, y + 28); g.textAlign = 'left';
+      g.fillStyle = 'rgba(255,255,255,0.15)'; roundRect(g, 72, y + 42, W - 144, 16, 8); g.fill();
+      g.fillStyle = '#4ade80'; roundRect(g, 72, y + 42, Math.max(16, (W - 144) * amt / max), 16, 8); g.fill();
+    });
+    if(!top.length){ g.fillStyle = 'rgba(255,255,255,0.7)'; g.font = font(600, 30); g.fillText('Nothing spent yet.', 72, 860); }
+    if(note){
+      // wrapped to the width, three lines at most
+      g.font = font(600, 30);
+      const lines = []; let line = '';
+      for(const word of note.replace(/\s+/g, ' ').split(' ')){
+        const next = line ? line + ' ' + word : word;
+        if(g.measureText(next).width > W - 144 && line){ lines.push(line); line = word; } else line = next;
+      }
+      if(line) lines.push(line);
+      if(lines.length > 3){ lines.length = 3; lines[2] = lines[2].replace(/\s*\S*$/, '') + '\u2026'; }
+      g.fillStyle = 'rgba(255,255,255,0.1)'; roundRect(g, 56, 1080, W - 112, 40 + lines.length * 40, 22); g.fill();
+      g.fillStyle = '#fff';
+      lines.forEach((l, i)=>g.fillText(l, 84, 1128 + i * 40));
+    }
+
+    // where it was made
+    g.fillStyle = 'rgba(0,0,0,0.55)'; roundRect(g, 72, H - 130, 700, 74, 37); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.8)'; g.font = font(600, 18); g.fillText('Made with', 112, H - 100);
+    g.fillStyle = '#fff'; g.font = font(800, 24); g.fillText(PLATFORM + '  ·  ' + platformSite(), 112, H - 70);
+
+    const blob = await new Promise(r=>c.toBlob(r, 'image/png'));
+    if(blob) await shareOrDownload(blob, 'season-summary.png', teamLabel() + ' season summary');
+  }
+  function roundRect(g, x, y, w, h, r){ g.beginPath(); g.moveTo(x+r, y); g.arcTo(x+w, y, x+w, y+h, r); g.arcTo(x+w, y+h, x, y+h, r); g.arcTo(x, y+h, x, y, r); g.arcTo(x, y, x+w, y, r); g.closePath(); }
+
+  // Everything as a spreadsheet, for the committee, the accounts or a grant
+  // application: subs collected each month (totals, no names), then every
+  // entry of money in and out.
+  function downloadCsv(){
+    const cell = v => { const t = String(v==null?'':v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+    const rows = [['Date', 'Money in or out', 'Category', 'Description', 'Amount']];
+    seasonMonths().forEach(m=>{
+      let got = 0;
+      state.players.forEach(pl=>{ if(playerMonths(pl.id).includes(m)){ const p = getPay(m, pl.id); if(p && p.status==='paid') got += fee(m); } });
+      if(got > 0) rows.push([m + '-01', 'In', 'Subs', 'Subs collected, ' + fmtMonthShort(m), got.toFixed(2)]);
+    });
+    [...state.expenses].sort((a,b)=>(a.date||'').localeCompare(b.date||'')).forEach(e=>{
+      rows.push([e.date||'', e.type==='income' ? 'In' : 'Out', e.category||'', e.desc||'', ((e.type==='income'?1:-1) * (Number(e.amount)||0)).toFixed(2)]);
+    });
+    const csv = '﻿' + rows.map(r=>r.map(cell).join(',')).join('\r\n');
+    const name = (teamLabel() + ' ' + (state.settings.season||'')).trim().replace(/[^\w-]+/g, '-').replace(/-+/g, '-') + '-finances.csv';
+    shareOrDownload(new Blob([csv], { type: 'text/csv' }), name, teamLabel() + ' finances');
+  }
+
   function closeReport(){
     document.body.classList.remove('report-open');
     $("#report-overlay").classList.remove('open');
@@ -1931,6 +2123,9 @@
   document.addEventListener('click', e=>{
     if(e.target.closest('#lock-now-btn')) lock();
     if(e.target.closest('#season-report-btn')) openReport();
+    if(e.target.closest('#family-summary-btn')) openFamilySummary();
+    if(e.target.closest('#summary-picture')) summaryPicture();
+    if(e.target.closest('#csv-btn')) downloadCsv();
     if(e.target.closest('#report-print')) window.print();
     if(e.target.closest('#report-close')) closeReport();
     if(e.target.closest('#refresh-btn')) pollRemote();
