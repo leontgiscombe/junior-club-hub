@@ -68,7 +68,8 @@ export async function proxy(req: NextRequest) {
     // screen instead; starting a club is in the app too, without the web prices
     const app = isAppUserAgent(req.headers.get("user-agent"));
     if (pathname === "/") return NextResponse.rewrite(new URL(app ? "/platform/start" : "/platform", req.url));
-    if (pathname === "/signup") return NextResponse.rewrite(new URL("/platform/signup", req.url));
+    // keeping the query: a club's referral link is /signup?ref=<club>
+    if (pathname === "/signup") return NextResponse.rewrite(new URL(`/platform/signup${req.nextUrl.search}`, req.url));
     // the app's opening screen: find your club, as a player or a grown-up
     if (pathname === "/start") return NextResponse.rewrite(new URL("/platform/start", req.url));
     if (!PLATFORM_PATHS.some((p) => p.test(pathname))) return NextResponse.redirect(new URL("/", req.url));

@@ -6,6 +6,10 @@
 // imports: the plans are shown on pages too.
 
 export const TRIAL_DAYS = 30;
+/** A club that signs up through another club's referral link (lib/referrals.ts) tries it for longer. */
+export const REFERRED_TRIAL_DAYS = 60;
+/** What the club that recommended it earns once the new club subscribes. */
+export const REFERRAL_REWARD_DAYS = 30;
 
 export const PLANS = {
   starter: { name: "Starter", teams: 3, monthly: 4.99, yearly: 49.99 },
@@ -56,6 +60,12 @@ export type Billing = {
   billingIssue?: boolean;
   /** the trial reminders already emailed (days left: 7, 1) */
   reminded?: number[];
+  /**
+   * Free days earned by recommending other clubs (lib/referrals.ts). They're
+   * used once the trial and any paid time have run out — added on the end —
+   * so a club that's paying through the App Store loses none of them.
+   */
+  bonusDays?: number;
 };
 
 export type BillingState =
@@ -71,14 +81,18 @@ export function billingState(billing: Billing | undefined, now = Date.now()): Bi
   if (!billing) return { kind: "free", reason: "Founding club" };
   if (billing.free) return { kind: "free", reason: billing.free.reason };
   if (billing.plan && billing.paidUntil && Date.parse(billing.paidUntil) > now) return { kind: "paid", plan: billing.plan, until: billing.paidUntil };
-  const end = billing.trialEndsAt ? Date.parse(billing.trialEndsAt) : 0;
-  if (end > now) return { kind: "trial", endsAt: billing.trialEndsAt!, daysLeft: Math.ceil((end - now) / DAY) };
-  return { kind: "ended", endedAt: billing.paidUntil && Date.parse(billing.paidUntil) > end ? billing.paidUntil : (billing.trialEndsAt ?? new Date(now).toISOString()) };
+  // the free time: the trial, or after the last paid day, with any days earned by recommending clubs on the end
+  const trialEnd = billing.trialEndsAt ? Date.parse(billing.trialEndsAt) : 0;
+  const paidEnd = billing.paidUntil ? Date.parse(billing.paidUntil) : 0;
+  const from = Math.max(trialEnd, paidEnd);
+  const end = from + (billing.bonusDays ?? 0) * DAY;
+  if (end > now) return { kind: "trial", endsAt: new Date(end).toISOString(), daysLeft: Math.ceil((end - now) / DAY) };
+  return { kind: "ended", endedAt: from ? new Date(end).toISOString() : new Date(now).toISOString() };
 }
 
 /** A new club's billing: the free trial, from now. */
-export function newTrial(now = Date.now()): Billing {
-  return { trialEndsAt: new Date(now + TRIAL_DAYS * DAY).toISOString() };
+export function newTrial(now = Date.now(), days = TRIAL_DAYS): Billing {
+  return { trialEndsAt: new Date(now + days * DAY).toISOString() };
 }
 
 /** How many teams the club may have while subscribed (a trial or a free club has no limit). */

@@ -111,6 +111,12 @@ Upstash Redis database, set up for a club from one settings file.
   - **Members**: searchable team directory, Approvals and Access views.
   - **Season Awards**: award setup, private results and parent visibility controls
     on separate views, with one award opened at a time.
+  - **Recommend a club**: the club's referral link
+    (`/signup?ref=<club>`, also behind the QR code on its flyer for other
+    clubs). A club that signs up through it gets 60 days free instead of 30;
+    when it first subscribes, the club that recommended it earns a free month
+    (`bonusDays` in its billing, added on to the end of its trial or paid
+    plan), once per club. The page lists the clubs it has recommended.
   - **Posters & flyers**: printable A5 flyers with a QR code, one for the
     club's families to join and one recommending the hub to other clubs;
     each prints, or saves as a picture to share.
