@@ -128,11 +128,7 @@ Upstash Redis database, set up for a club from one settings file.
   sponsorship…) and what it paid for, as bars and the biggest items, with an
   optional message from the coaches; totals only, no one's payments. It prints
   or saves as a picture. **Download Spreadsheet (CSV)** gives every entry and
-  each month's subs, for the committee or a grant application. For Pudsey
-  Juniors, Settings → Backup & Restore also has **Import from Pudsey Juniors
-  Hub**: it takes that hub's Finances backup (.json) and brings the team's
-  players, payments and money in and out across, keeping the £10 subs for
-  months before October 2026 and matching players to Members by name.
+  each month's subs, for the committee or a grant application.
 
 ## Setting it up for a club
 

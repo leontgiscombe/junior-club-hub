@@ -494,11 +494,9 @@
         <button class="btn" id="export-json">⬇ Export Backup (.json)</button>
         <button class="btn" id="export-csv">⬇ Export Payments (.csv)</button>
         <button class="btn" id="import-json">⬆ Import Backup</button>
-        <button class="btn" id="import-oldhub" style="display:none">⬆ Import from Pudsey Juniors Hub</button>
         <input type="file" id="import-file" accept="application/json,.json" style="display:none">
         <button class="btn btn-danger" id="reset-data" style="margin-left:auto">Reset All Data</button>
       </div>
-      <p class="muted" id="oldhub-note" style="display:none;font-size:13px;margin:10px 0 0">Moving across from the Pudsey Juniors Hub? There, open this team&rsquo;s Finances &rarr; Settings &amp; Backup &rarr; <strong>Export Backup (.json)</strong>, then choose that file with <strong>Import from Pudsey Juniors Hub</strong>. Its players, payments and money in and out come across, and months before October 2026 keep the old &pound;10 subs.</p>
     </div>
     <div class="panel fs-panel" data-fs="reminders">
       <div class="panel-head"><h3>Monthly Reminders</h3></div>
@@ -588,9 +586,6 @@
     TEAM_IDS = c.teams.map(t=>t.id);
     // just the team ("Lions"), as the rest of the hub names it
     TEAMS = Object.fromEntries(c.teams.map(t=>[t.id, { name: t.short || t.name }]));
-    // Pudsey Juniors' finances started in their own hub: they can bring them across
-    const pudsey = /pudsey/i.test((CLUB.name || '') + ' ' + (CLUB.fullName || ''));
-    ['#import-oldhub', '#oldhub-note'].forEach(sel=>{ const el = $(sel); if(el) el.style.display = pudsey ? '' : 'none'; });
     ['#club-badge', '#gate-head-crest'].forEach(sel=>{ const img = $(sel); if(img){ img.src = CLUB.crest; img.alt = CLUB.name; } });
     configReady();
   }
@@ -795,8 +790,8 @@
   const esc = (s) => String(s==null?"":s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
   // Monthly fee for month m ("YYYY-MM"); with no month, the current fee. Months
-  // before a rise keep the old rate (settings.earlierFees: [{before:"YYYY-MM", fee}],
-  // which a Pudsey Juniors Hub import brings across).
+  // before a rise keep the old rate (settings.earlierFees: [{before:"YYYY-MM", fee}]:
+  // Pudsey Juniors' Greens were £10 a month before October 2026).
   function fee(m){
     if(m){
       const earlier = (state.settings.earlierFees || []).filter(x => x && x.before).sort((a,b) => a.before < b.before ? -1 : 1);
@@ -1563,7 +1558,7 @@
     $("#set-start").value = state.settings.startMonth || thisMonth();
     const earlier = (state.settings.earlierFees || []).filter(x => x && x.before);
     $("#set-earlier-fee").style.display = earlier.length ? '' : 'none';
-    $("#set-earlier-fee").textContent = earlier.map(x => money(x.fee) + ' a month before ' + fmtMonth(x.before)).join(' \u00b7 ') + (earlier.length ? ' (from the Pudsey Juniors Hub)' : '');
+    $("#set-earlier-fee").textContent = earlier.map(x => money(x.fee) + ' a month before ' + fmtMonth(x.before)).join(' \u00b7 ');
     refreshPushState();
     renderLeft();
     renderCats();
@@ -1737,86 +1732,22 @@
   }));
   $("#export-json").onclick = ()=>download(`subs-backup-${todayISO()}.json`, JSON.stringify(state,null,2));
   $("#export-csv").onclick = exportCSV;
-  // Either button reads a backup; one from the Pudsey Juniors Hub is turned into
-  // this app's records whichever was used.
-  let importFromOldHub = false;
-  $("#import-json").onclick = ()=>{ importFromOldHub = false; $("#import-file").click(); };
-  $("#import-oldhub").onclick = ()=>{ importFromOldHub = true; $("#import-file").click(); };
+  $("#import-json").onclick = ()=>$("#import-file").click();
   $("#import-file").onchange = e=>{
     const file = e.target.files[0]; if(!file) return;
     const r = new FileReader();
     r.onload = async ()=>{ try {
       const data = JSON.parse(r.result);
       if(!data || !data.settings || !Array.isArray(data.players)) throw new Error('Not a valid backup');
-      let next, ask, done;
-      if(isOldHubBackup(data) || importFromOldHub){
-        next = fromOldHub(data);
-        const from = (data.settings && data.settings.team) || 'the Pudsey Juniors Hub';
-        ask = 'Import ' + from + '\u2019s finances into ' + (teamName(currentTeam) || 'this team') + '?\n\n'
-          + next.players.length + ' player' + (next.players.length !== 1 ? 's' : '') + ', '
-          + Object.keys(next.payments).length + ' subs record' + (Object.keys(next.payments).length !== 1 ? 's' : '') + ' and '
-          + next.expenses.length + ' entr' + (next.expenses.length !== 1 ? 'ies' : 'y') + ' of money in and out. '
-          + 'This replaces what\u2019s here now. Players are matched to the hub\u2019s Members tab by name.'
-          + (Array.isArray(data.bonusBalls) && data.bonusBalls.length ? '\n\nThe Bonus Ball numbers don\u2019t come across (this app has no Bonus Ball list).' : '');
-        done = 'Imported from the Pudsey Juniors Hub';
-      } else {
-        next = Object.assign(defaultState(), data);
-        next.settings = Object.assign(defaultState().settings, data.settings||{});
-        ask = 'Replace all current data with this backup?';
-        done = 'Backup restored';
-      }
-      if(!await askSure(ask)) return;
-      state = next; fromClub();
-      save(); currentMonth=state.settings.startMonth||thisMonth(); renderAll(); flash(done);
-      syncSquad(true); // link the players to Members, and add anyone new there
+      if(!await askSure('Replace all current data with this backup?')) return;
+      state = Object.assign(defaultState(), data);
+      state.settings = Object.assign(defaultState().settings, data.settings||{});
+      fromClub();
+      save(); currentMonth=state.settings.startMonth||thisMonth(); renderAll(); flash('Backup restored');
+      syncSquad(true);
     } catch(err){ warn('Could not read backup: '+err.message); } };
     r.readAsText(file); e.target.value='';
   };
-
-  // ---- From the Pudsey Juniors Hub ----
-  // The club's finances started in the Pudsey Juniors Hub, whose Export Backup
-  // (.json) has the same players, payments and money in and out as here, plus
-  // things of its own: subs were £10 a month until October 2026 (worked out in its
-  // code, not stored), and a Bonus Ball list this app doesn't have.
-  const OLD_HUB_FEE_RISE = '2026-10', OLD_HUB_OLD_FEE = 10, OLD_HUB_FEE = 15;
-  function isOldHubBackup(d){
-    const s = (d && d.settings) || {};
-    return Array.isArray(d.bonusBalls) || 'feeRise2026Applied' in s || /pudsey/i.test(String(s.team || ''));
-  }
-  function fromOldHub(d){
-    const s = d.settings || {};
-    const pick = (o, keys) => { const r = {}; keys.forEach(k => { if(o[k] !== undefined && o[k] !== null) r[k] = o[k]; }); return r; };
-    const out = defaultState();
-    // the old app raised an unchanged £10 to £15 when it next opened
-    let f = Number(s.fee) || 0;
-    if(!s.feeRise2026Applied && f === OLD_HUB_OLD_FEE) f = OLD_HUB_FEE;
-    out.settings.fee = f;
-    out.settings.currency = s.currency || '£';
-    out.settings.startMonth = /^\d{4}-\d{2}$/.test(s.startMonth || '') ? s.startMonth : thisMonth();
-    if(out.settings.startMonth < OLD_HUB_FEE_RISE) out.settings.earlierFees = [{ before: OLD_HUB_FEE_RISE, fee: OLD_HUB_OLD_FEE }];
-    if(s.lastMethod) out.settings.lastMethod = s.lastMethod;
-    // medical, emergency and notes come too: the player's card offers to copy them to Members
-    out.players = (d.players || []).filter(p => p && p.id && p.name).map(p => Object.assign(
-      pick(p, ['id','name','joined','parentName','parentPhone','parentEmail','emergency','medical','notes','leftOn']),
-      { archived: !!p.archived }));
-    const ids = new Set(out.players.map(p => p.id));
-    Object.entries(d.payments || {}).forEach(([k, v]) => {
-      const [m, pid] = k.split('|');
-      if(!v || !/^\d{4}-\d{2}$/.test(m || '') || !ids.has(pid)) return;
-      out.payments[k] = pick(v, ['status','method','date']);
-    });
-    out.expenses = (d.expenses || []).filter(e => e && e.amount !== undefined).map(e => Object.assign(
-      pick(e, ['date','category','desc']),
-      { id: e.id || uid(), type: e.type === 'income' ? 'income' : 'expense', amount: Number(e.amount) || 0 }));
-    // the categories it used, kept in the lists (before "Other")
-    const cats = { in: DEFAULT_CATS.in.slice(), out: DEFAULT_CATS.out.slice() };
-    out.expenses.forEach(e => {
-      const list = cats[catSide(e.type)], c = e.category;
-      if(c && !list.includes(c)) list.splice(list.indexOf('Other'), 0, c);
-    });
-    out.settings.categories = cats;
-    return out;
-  }
   $("#reset-data").onclick = async ()=>{ if(await askSure('Delete ALL data permanently? Export a backup first if unsure.')){ if(await askSure('Really delete everything?')){ state=defaultState(); save(); currentMonth=thisMonth(); renderAll(); flash('All data cleared'); } } };
 
   $("#copy-chase").onclick = ()=>{
