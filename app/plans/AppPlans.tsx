@@ -1,9 +1,9 @@
 "use client";
-// Subscribing in the App Store app, for a club's admins: the plans at the App
-// Store's prices, bought with In-App Purchase as the club (lib/nativePurchases.ts),
-// then read back onto the club (app/api/billing/sync) so it opens straight away.
-// A club already paying through the App Store sees its plan marked, and can
-// switch to another (Apple upgrades or downgrades it).
+// Subscribing in the App Store or Google Play app, for a club's admins: the plans
+// at the store's prices, bought with In-App Purchase / Google Play Billing as the
+// club (lib/nativePurchases.ts), then read back onto the club (app/api/billing/sync)
+// so it opens straight away. A club already paying through that store sees its
+// plan marked, and can switch to another (the store upgrades or downgrades it).
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
@@ -14,15 +14,42 @@ import { RowsSkeleton } from "../components/Skeleton";
 type Period = "monthly" | "yearly";
 const noChange = () => () => {};
 
-export default function AppPlans({ tenant, apiKey, suggested }: { tenant: string; apiKey: string | null; suggested: PlanId }) {
+// what each store's app calls things
+const WORDS = {
+  apple: {
+    store: "the App Store",
+    account: "Apple ID",
+    company: "Apple",
+    manage: "your iPhone's Settings → your name → Subscriptions",
+  },
+  google: {
+    store: "Google Play",
+    account: "Google account",
+    company: "Google",
+    manage: "the Play Store app → your profile picture → Payments & subscriptions → Subscriptions",
+  },
+} as const;
+
+export default function AppPlans({
+  tenant,
+  apiKey,
+  store = "apple",
+  suggested,
+}: {
+  tenant: string;
+  apiKey: string | null;
+  store?: "apple" | "google";
+  suggested: PlanId;
+}) {
   const router = useRouter();
+  const w = WORDS[store];
   const [options, setOptions] = useState<StoreOption[] | null>(null);
   const [problem, setProblem] = useState("");
   const [period, setPeriod] = useState<Period>("monthly");
   const [plan, setPlan] = useState<PlanId>(suggested);
   const [busy, setBusy] = useState<"" | "buy" | "restore">("");
   const [note, setNote] = useState("");
-  // the App Store product the club pays for now, if any
+  // the store product the club pays for now, if any
   const [current, setCurrent] = useState<StoreOption | null>(null);
   // the server can't tell, so it assumes the plugin's there
   const supported = useSyncExternalStore(noChange, nativePurchases, () => true);
@@ -31,7 +58,7 @@ export default function AppPlans({ tenant, apiKey, suggested }: { tenant: string
     if (!apiKey || !nativePurchases()) return;
     (async () => {
       const o = await storeOptions(apiKey, tenant);
-      if (!o.length) return setProblem("The plans couldn't be loaded from the App Store — try again later.");
+      if (!o.length) return setProblem(`The plans couldn't be loaded from ${w.store} — try again later.`);
       const id = await currentProduct(apiKey, tenant).catch(() => null);
       const now = o.find((x) => x.pkg.product.identifier === id) ?? null;
       if (now) {
@@ -40,8 +67,8 @@ export default function AppPlans({ tenant, apiKey, suggested }: { tenant: string
         setPeriod(now.period);
       }
       setOptions(o);
-    })().catch(() => setProblem("The plans couldn't be loaded from the App Store — check your connection and try again."));
-  }, [apiKey, tenant]);
+    })().catch(() => setProblem(`The plans couldn't be loaded from ${w.store} — check your connection and try again.`));
+  }, [apiKey, tenant, w.store]);
 
   // read the club's subscription back, then show the page as it now stands
   const settle = async () => {
@@ -56,7 +83,7 @@ export default function AppPlans({ tenant, apiKey, suggested }: { tenant: string
     setBusy("buy");
     setNote("");
     try {
-      if (await buy(apiKey, tenant, option)) await settle();
+      if (await buy(apiKey, tenant, option, current)) await settle();
     } catch (err) {
       setNote(err instanceof Error && err.message ? err.message : "The purchase didn't go through — try again.");
     } finally {
@@ -71,7 +98,7 @@ export default function AppPlans({ tenant, apiKey, suggested }: { tenant: string
     try {
       await restore(apiKey, tenant);
       await settle();
-      setNote("Done. If the club still isn't showing as paid, the subscription was bought with a different Apple ID.");
+      setNote(`Done. If the club still isn't showing as paid, the subscription was bought with a different ${w.account}.`);
     } catch (err) {
       setNote(err instanceof Error && err.message ? err.message : "Couldn't restore purchases — try again.");
     } finally {
@@ -81,7 +108,7 @@ export default function AppPlans({ tenant, apiKey, suggested }: { tenant: string
 
   const box = "rounded-2xl bg-white p-4 text-sm text-gray-600 dark:bg-[#1c1c1e] dark:text-gray-300";
   if (!supported) {
-    return <p className={box}>To subscribe in the app, update Grassroots Club Hub from the App Store.</p>;
+    return <p className={box}>To subscribe in the app, update Grassroots Club Hub from {w.store}.</p>;
   }
   if (!apiKey) {
     return (
@@ -156,8 +183,8 @@ export default function AppPlans({ tenant, apiKey, suggested }: { tenant: string
       </button>
       {current && (
         <p className="text-xs text-gray-500 dark:text-gray-400">
-          A bigger plan starts straight away, and Apple credits what&apos;s left of the current one. A smaller plan, or a change
-          between monthly and yearly, starts at your next renewal. Switch with the Apple ID that pays for it.
+          A bigger plan starts straight away, and {w.company} credits what&apos;s left of the current one. A smaller plan, or a change
+          between monthly and yearly, starts at your next renewal. Switch with the {w.account} that pays for it.
         </p>
       )}
       {note && <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">{note}</p>}
@@ -165,9 +192,9 @@ export default function AppPlans({ tenant, apiKey, suggested }: { tenant: string
         {busy === "restore" ? "Restoring…" : "Restore Purchases"}
       </button>
       <p className="text-xs text-gray-500 dark:text-gray-400">
-        Payment is taken from your Apple ID when you confirm. The subscription renews automatically at the same price unless
-        it&apos;s cancelled at least 24 hours before the end of the month or year. Manage or cancel it in your iPhone&apos;s
-        Settings → your name → Subscriptions. It pays for the whole club; nobody else in the club pays.{" "}
+        Payment is taken from your {w.account} when you confirm. The subscription renews automatically at the same price unless
+        it&apos;s cancelled at least 24 hours before the end of the month or year. Manage or cancel it in {w.manage}. It pays for
+        the whole club; nobody else in the club pays.{" "}
         <Link href="/terms" className="underline">Terms of Use</Link> · <Link href="/privacy" className="underline">Privacy Policy</Link>
       </p>
     </div>

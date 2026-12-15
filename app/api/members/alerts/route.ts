@@ -2,6 +2,7 @@
 //   GET    ?key=…&endpoint=…  -> { pending, alerts, pushAvailable }   (alerts: whether this phone has them on)
 //   POST   { subscription }   -> turn alerts on for this phone (an approved account)
 //   POST   { apnsToken }      -> the same, for the App Store app (lib/apns.ts); its endpoint is "apns:<token>"
+//   POST   { fcmToken }       -> the same, for the Google Play app (lib/fcm.ts); its endpoint is "fcm:<token>"
 //   POST   { test, endpoint } -> send a test alert to this phone
 //   DELETE { endpoint }       -> turn them off
 // With no key, the signed-in account is used.
@@ -9,8 +10,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { SESSION_KEY, awaitingApproval } from "@/lib/access";
 import { isCoach } from "@/lib/adminAuth";
 import { listMembers } from "@/lib/members";
-import { addJoinAlert, addNativeAlert, hasJoinAlert, pushConfigured, removeJoinAlert, sendTestAlert } from "@/lib/notify";
+import { addAndroidAlert, addJoinAlert, addNativeAlert, hasJoinAlert, pushConfigured, removeJoinAlert, sendTestAlert } from "@/lib/notify";
 import { isApnsToken } from "@/lib/apns";
+import { fcmConfigured, isFcmToken } from "@/lib/fcm";
 import { currentPerson, listPeople } from "@/lib/people";
 import { requireTenant } from "@/lib/tenant";
 
@@ -51,6 +53,7 @@ export async function POST(req: NextRequest) {
     endpoint?: unknown;
     subscription?: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
     apnsToken?: unknown;
+    fcmToken?: unknown;
   } | null;
   if (body?.test) {
     if (typeof body.endpoint !== "string") return NextResponse.json({ error: "missing endpoint" }, { status: 400 });
@@ -60,6 +63,12 @@ export async function POST(req: NextRequest) {
   if (body?.apnsToken !== undefined) {
     if (!isApnsToken(body.apnsToken)) return NextResponse.json({ error: "That phone's token isn't right" }, { status: 400 });
     await addNativeAlert(me.tenant, me.userId, body.apnsToken);
+    return NextResponse.json({ ok: true });
+  }
+  if (body?.fcmToken !== undefined) {
+    if (!fcmConfigured()) return NextResponse.json({ error: "Alerts on Android aren't set up yet — try again soon" }, { status: 503 });
+    if (!isFcmToken(body.fcmToken)) return NextResponse.json({ error: "That phone's token isn't right" }, { status: 400 });
+    await addAndroidAlert(me.tenant, me.userId, body.fcmToken);
     return NextResponse.json({ ok: true });
   }
   const sub = body?.subscription;

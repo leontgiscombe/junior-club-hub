@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the club green, as on the iPhone app and the site -->
+    <color name="club_green">#14532D</color>
+</resources>

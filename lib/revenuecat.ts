@@ -33,7 +33,8 @@ export type Subscriber = {
 
 export type StorePlan = { plan: PlanId; paidUntil: string; source: BillingSource; cancelled: boolean; billingIssue: boolean };
 
-const sourceOf = (store?: string): BillingSource => (store === "app_store" || store === "mac_app_store" ? "apple" : store === "promotional" ? "manual" : "web");
+const sourceOf = (store?: string): BillingSource =>
+  store === "app_store" || store === "mac_app_store" ? "apple" : store === "play_store" ? "google" : store === "promotional" ? "manual" : "web";
 
 /**
  * What a customer's subscriptions say about the club's plan: the plan
@@ -71,7 +72,7 @@ export function billingChange(billing: Billing | undefined, store: StorePlan | n
   if (!store) {
     // the store no longer has a subscription for the club at all (moved to
     // another club, or removed): a plan the store gave goes with it
-    return billing.plan && (billing.source === "apple" || billing.source === "web")
+    return billing.plan && (billing.source === "apple" || billing.source === "google" || billing.source === "web")
       ? { plan: null, paidUntil: null, source: null, cancelled: null, billingIssue: null }
       : null;
   }

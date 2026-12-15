@@ -8,7 +8,7 @@ import { billingState, planForTeams, PLANS, TRIAL_DAYS } from "@/lib/billing";
 import { getClub, getTeams } from "@/lib/settings";
 import { getTenant } from "@/lib/tenant";
 import { getTenantRecord } from "@/lib/tenants";
-import { inApp } from "@/lib/inAppServer";
+import { inApp, inAppStore } from "@/lib/inAppServer";
 import { currentPerson } from "@/lib/people";
 import { revenueCatConfigured, syncClubBilling, webPurchaseUrl } from "@/lib/revenuecat";
 
@@ -21,6 +21,9 @@ export default async function PlansPage() {
   // in the App Store app, plans are bought with In-App Purchase (AppPlans), and
   // nothing points to paying on the website (lib/inApp.ts)
   const appView = await inApp();
+  // the App Store app pays through Apple, the Google Play app through Google
+  const store = (await inAppStore()) ?? "apple";
+  const storeKey = store === "google" ? process.env.REVENUECAT_GOOGLE_KEY : process.env.REVENUECAT_APPLE_KEY;
   const tenant = await getTenant();
   const [club, teams, me] = await Promise.all([
     getClub(),
@@ -66,9 +69,9 @@ export default async function PlansPage() {
           Every plan has every part of the hub. You pay by how many teams the club has — {club.name} has {teams.length} team
           {teams.length === 1 ? "" : "s"}.
         </p>
-        {/* in the app, an admin subscribes, or switches plan if the club pays through the App Store */}
-        {appView && tenant && isAdmin && (state?.kind === "trial" || state?.kind === "ended" || (state?.kind === "paid" && billing?.source === "apple")) ? (
-          <AppPlans tenant={tenant} apiKey={process.env.REVENUECAT_APPLE_KEY || null} suggested={suggested} />
+        {/* in the app, an admin subscribes, or switches plan if the club pays through this phone's store */}
+        {appView && tenant && isAdmin && (state?.kind === "trial" || state?.kind === "ended" || (state?.kind === "paid" && billing?.source === store)) ? (
+          <AppPlans tenant={tenant} apiKey={storeKey || null} store={store} suggested={suggested} />
         ) : (
           <PlanList suggested={suggested} />
         )}
@@ -80,9 +83,13 @@ export default async function PlansPage() {
               {billing?.cancelled && <p className="mt-1 font-semibold text-amber-800 dark:text-amber-300">It&apos;s been cancelled, so it ends on {when(state.until)}. Everything&apos;s kept if you subscribe again.</p>}
               <p className="mt-1">
                 {billing?.source === "apple"
-                  ? appView && isAdmin
+                  ? appView && isAdmin && store === "apple"
                     ? "Paid through the App Store. Switch plan above. To cancel, open Settings on the iPhone it was bought on, tap your name, then Subscriptions."
                     : "Paid through the App Store. To change plan or cancel, open Settings on the iPhone it was bought on, tap your name, then Subscriptions."
+                  : billing?.source === "google"
+                    ? appView && isAdmin && store === "google"
+                      ? "Paid through Google Play. Switch plan above. To cancel, open the Play Store on the phone it was bought on, tap your profile picture, then Payments & subscriptions."
+                      : "Paid through Google Play. To change plan or cancel, open the Play Store on the Android phone it was bought on, tap your profile picture, then Payments & subscriptions."
                   : billing?.source === "web"
                     ? appView ? "Paid by card on our website." : "Paid by card on this website."
                     : "Set up for you by us. Get in touch to change it."}
@@ -98,7 +105,7 @@ export default async function PlansPage() {
           ) : appView ? (
             <p className="mt-1">
               {isAdmin
-                ? "Subscribe above with your Apple ID. One subscription covers the whole club."
+                ? `Subscribe above with your ${store === "google" ? "Google account" : "Apple ID"}. One subscription covers the whole club.`
                 : "A club admin can subscribe in the app. Parents, coaches and players never pay."}
             </p>
           ) : buyUrl ? (
