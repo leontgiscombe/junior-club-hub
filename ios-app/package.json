@@ -1,12 +1,15 @@
 {
   "name": "grassroots-club-hub-ios",
   "private": true,
-  "description": "The App Store app: a Capacitor wrapper around the live site. See README.md.",
+  "description": "The App Store and Google Play apps: a Capacitor wrapper around the live site. See README.md and ANDROID.md.",
   "scripts": {
     "sync": "cap sync ios",
-    "open": "cap open ios"
+    "open": "cap open ios",
+    "sync:android": "cap sync android",
+    "open:android": "cap open android"
   },
   "dependencies": {
+    "@capacitor/android": "^8.0.0",
     "@capacitor/core": "^8.0.0",
     "@capacitor/ios": "^8.0.0",
     "@capacitor/push-notifications": "^8.1.3",

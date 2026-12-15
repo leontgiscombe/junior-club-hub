@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Grassroots Club Hub</string>
+    <string name="title_activity_main">Grassroots Club Hub</string>
+    <string name="package_name">uk.co.grassrootsclubhub.app</string>
+    <string name="custom_url_scheme">uk.co.grassrootsclubhub.app</string>
+</resources>

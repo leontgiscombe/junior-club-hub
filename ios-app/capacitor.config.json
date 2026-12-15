@@ -16,6 +16,10 @@
     "limitsNavigationsToAppBoundDomains": false,
     "backgroundColor": "#14532d"
   },
+  "android": {
+    "appendUserAgent": "GrassrootsClubHubApp",
+    "backgroundColor": "#14532d"
+  },
   "plugins": {
     "SplashScreen": {
       "launchShowDuration": 3000,

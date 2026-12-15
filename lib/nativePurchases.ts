@@ -4,11 +4,12 @@
 // "club:<club id>" (lib/revenuecat.ts), so a club that pays in the app or on
 // the website is paid up either way. A build of the app without the plugin, or
 // a browser, has none of this: nativePurchases() is false. Client only.
-import { planFromProduct, type PlanId } from "./billing";
+import { PLAN_IDS, planFromProduct, type PlanId } from "./billing";
 
 type Bridge = {
   PluginHeaders?: { name: string }[];
   nativePromise?: (plugin: string, method: string, options?: object) => Promise<Record<string, unknown>>;
+  getPlatform?: () => string;
 };
 
 const bridge = (): Bridge | undefined =>
@@ -64,14 +65,32 @@ const cancelled = (err: unknown) => {
 };
 
 /**
- * Buy a plan with the App Store, or switch to it from the club's current one
- * (the same subscription group, so Apple treats it as an upgrade or downgrade).
- * False when they backed out of Apple's sheet.
+ * Google Play's switch from the club's current plan: unlike Apple, Play only
+ * replaces a subscription it's told about (otherwise the club would pay for
+ * both). A bigger plan starts now, crediting what's left; anything else at the
+ * next renewal, as AppPlans says. Nothing on the iPhone.
  */
-export async function buy(apiKey: string, tenant: string, option: StoreOption): Promise<boolean> {
+function playChange(current: StoreOption | null | undefined, option: StoreOption) {
+  if (bridge()?.getPlatform?.() !== "android" || !current) return {};
+  const bigger = PLAN_IDS.indexOf(option.plan) > PLAN_IDS.indexOf(current.plan);
+  return {
+    storeProductChangeInfo: {
+      // the subscription, without its base plan ("<product>:<base plan>")
+      oldProductIdentifier: current.pkg.product.identifier.split(":")[0],
+      replacementMode: bigger ? "WITH_TIME_PRORATION" : "DEFERRED",
+    },
+  };
+}
+
+/**
+ * Buy a plan with the App Store (or Google Play), or switch to it from the club's
+ * current one (the same subscription group, so Apple treats it as an upgrade or
+ * downgrade). False when they backed out of the store's sheet.
+ */
+export async function buy(apiKey: string, tenant: string, option: StoreOption, current?: StoreOption | null): Promise<boolean> {
   await asClub(apiKey, tenant);
   try {
-    await call("purchasePackage", { aPackage: option.pkg });
+    await call("purchasePackage", { aPackage: option.pkg, ...playChange(current, option) });
     return true;
   } catch (err) {
     if (cancelled(err)) return false;
@@ -79,7 +98,7 @@ export async function buy(apiKey: string, tenant: string, option: StoreOption): 
   }
 }
 
-/** Bring back a subscription bought with this phone's Apple ID. */
+/** Bring back a subscription bought with this phone's Apple ID (or Google account). */
 export async function restore(apiKey: string, tenant: string) {
   await asClub(apiKey, tenant);
   await call("restorePurchases");

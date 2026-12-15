@@ -1,0 +1,75 @@
+# The Google Play app (ios-app/android): built here, so nobody needs Android Studio.
+# Every change to ios-app/ builds a test copy (app-debug.apk) to install on a phone.
+# Run it by hand (Actions → Android app → Run workflow) for the file to upload to
+# Google Play (app-release.aab), signed with the upload key kept in the
+# repository's secrets: see ios-app/ANDROID.md.
+name: Android app
+
+on:
+  push:
+    paths: ["ios-app/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: "Version code: one more than the last upload to Google Play"
+        required: true
+        default: "1"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ios-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ios-app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      # Firebase's file for alerts, from the secrets (without it, alerts are off)
+      - name: Firebase settings
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
+        if: env.GOOGLE_SERVICES_JSON != ''
+        run: printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+      - run: npx cap sync android
+      - name: Test copy (APK)
+        working-directory: ios-app/android
+        run: ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: ios-app/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+      - name: Upload key
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "::error::Add the ANDROID_KEYSTORE_BASE64 secret first (ios-app/ANDROID.md)"; exit 1; fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+      - name: Google Play file (AAB)
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: ios-app/android
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/upload.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_VERSION_CODE: ${{ inputs.version_code }}
+        run: ./gradlew bundleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: app-release
+          path: ios-app/android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30

@@ -1011,7 +1011,7 @@ function BillingPanel({ c, busy, act }: { c: AdminClub; busy: boolean; act: (bod
   const [plan, setPlan] = useState<PlanId>(planForTeams(Math.max(c.teams ?? 1, 1)));
   const [months, setMonths] = useState(12);
   const needs = PLANS[planForTeams(Math.max(c.teams, 1))].name;
-  const source = c.billing?.source === "apple" ? "through the App Store" : c.billing?.source === "web" ? "by card on the website" : c.billing?.source === "manual" ? "set by you" : "";
+  const source = c.billing?.source === "apple" ? "through the App Store" : c.billing?.source === "google" ? "through Google Play" : c.billing?.source === "web" ? "by card on the website" : c.billing?.source === "manual" ? "set by you" : "";
   return (
     <Group title="Plan" className="p-4">
       <p className={`text-[17px] font-bold ${strong}`}>

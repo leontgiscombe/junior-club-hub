@@ -32,7 +32,7 @@ export function planForTeams(teams: number): PlanId {
  * (RevenueCat Web Billing, through Stripe) — both kept by RevenueCat
  * (lib/revenuecat.ts) — or "manual", a plan the platform admin set by hand.
  */
-export type BillingSource = "apple" | "web" | "manual";
+export type BillingSource = "apple" | "google" | "web" | "manual";
 
 /**
  * A store product's plan. Products are named "<anything>.<plan>.<period>",
@@ -40,7 +40,8 @@ export type BillingSource = "apple" | "web" | "manual";
  * anything else.
  */
 export function planFromProduct(id: string): PlanId | null {
-  const m = /(?:^|[._-])(starter|club|large)[._-](monthly|yearly)$/.exec(id);
+  // App Store "uk.co.….starter.monthly"; Google Play "<product>:starter-monthly" (product:base plan)
+  const m = /(?:^|[._:-])(starter|club|large)[._-](monthly|yearly)$/.exec(id);
   return m ? (m[1] as PlanId) : null;
 }
 

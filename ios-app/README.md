@@ -5,6 +5,8 @@ The app is a thin iPhone shell (Capacitor) around the live site. It opens on
 last opened. Everything you change on the website shows up in the app at once:
 you only rebuild the app to change its icon, name or permissions.
 
+The Android app is the same shell, in `android/`: see `ANDROID.md`.
+
 Already set up for you in this folder and on the site:
 
 - App ID `uk.co.grassrootsclubhub.app`, name **Grassroots Club Hub**, iPhone only, portrait.

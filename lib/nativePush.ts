@@ -1,4 +1,4 @@
-// Alerts in the App Store app (ios-app/): its PushNotifications plugin, used
+// Alerts in the App Store and Google Play apps (ios-app/): their PushNotifications plugin, used
 // through the Capacitor bridge the app puts on every page (there's no
 // @capacitor/core in the site). A build of the app without the plugin, or a
 // browser, has none of this: nativePush() is false. Client only.
@@ -7,6 +7,7 @@ type Bridge = {
   PluginHeaders?: { name: string }[];
   nativePromise?: (plugin: string, method: string, options?: object) => Promise<Record<string, unknown>>;
   nativeCallback?: (plugin: string, method: string, options: object, cb: (data: Record<string, unknown> | null) => void) => string;
+  getPlatform?: () => string;
 };
 
 const bridge = (): Bridge | undefined =>
@@ -20,6 +21,18 @@ export const nativePush = () => {
   const b = bridge();
   return !!b?.PluginHeaders?.some((h) => h.name === PLUGIN) && typeof b.nativePromise === "function";
 };
+
+/** The Google Play app, whose token is Firebase's (lib/fcm.ts) rather than Apple's (lib/apns.ts). */
+const android = () => bridge()?.getPlatform?.() === "android";
+
+/** How the server names this phone's alerts: "apns:<token>" or "fcm:<token>", or "" with none. */
+export function nativeEndpoint(): string {
+  const token = savedToken();
+  return token ? `${android() ? "fcm" : "apns"}:${token}` : "";
+}
+
+/** What to send /api/members/alerts to turn this phone's alerts on. */
+export const nativeTokenBody = (token: string) => (android() ? { fcmToken: token } : { apnsToken: token });
 
 /** This phone's token from last time (kept per club). */
 export function savedToken(): string {
@@ -36,7 +49,7 @@ export function forgetToken() {
   } catch {}
 }
 
-/** Ask to show alerts, then this phone's token from Apple. */
+/** Ask to show alerts, then this phone's token from Apple (or Google, on Android). */
 export async function nativeToken(): Promise<string> {
   const b = bridge()!;
   const perm = await b.nativePromise!(PLUGIN, "requestPermissions", {});

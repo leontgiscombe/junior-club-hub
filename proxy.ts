@@ -63,6 +63,10 @@ export async function proxy(req: NextRequest) {
   if (pathname === "/.well-known/apple-app-site-association") {
     return NextResponse.rewrite(new URL("/api/apple-app-site-association", req.url));
   }
+  // and Android's, for the Google Play app
+  if (pathname === "/.well-known/assetlinks.json") {
+    return NextResponse.rewrite(new URL("/api/assetlinks", req.url));
+  }
   if (tenant === null) {
     // in the App Store app, the platform's home (with its prices) is the opening
     // screen instead; starting a club is in the app too, without the web prices

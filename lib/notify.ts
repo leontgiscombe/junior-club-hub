@@ -18,6 +18,7 @@ import { listPeople } from "./people";
 import { getTenantRecord } from "./tenants";
 import { setUpVapid, vapidKeys } from "./vapid";
 import { apnsConfigured, sendApns } from "./apns";
+import { fcmConfigured, sendFcm } from "./fcm";
 import { addToInbox, type InboxKind } from "./inbox";
 import { DEFAULT_TENANT, PLATFORM_NAME, tenantUrl } from "./tenant";
 
@@ -25,15 +26,22 @@ const REPEAT_GAP_SECONDS = 1800; // someone sending the form again within half a
 
 /**
  * A phone's alert subscription, kept by its endpoint: a browser's web push, or
- * the App Store app's device token (endpoint "apns:<token>", lib/apns.ts).
+ * the App Store app's device token (endpoint "apns:<token>", lib/apns.ts), or
+ * the Google Play app's (endpoint "fcm:<token>", lib/fcm.ts).
  */
-type Alert = { userId: string; endpoint: string; keys?: { p256dh: string; auth: string }; apns?: string; addedAt: string };
+type Alert = { userId: string; endpoint: string; keys?: { p256dh: string; auth: string }; apns?: string; fcm?: string; addedAt: string };
 
-export const pushConfigured = async () => !!(await vapidKeys()) || apnsConfigured();
+export const pushConfigured = async () => !!(await vapidKeys()) || apnsConfigured() || fcmConfigured();
 
 /** The App Store app's alerts for this phone, by its device token. */
 export async function addNativeAlert(tenant: string, userId: string, token: string) {
   const alert: Alert = { userId, endpoint: `apns:${token}`, apns: token, addedAt: new Date().toISOString() };
+  await kvCall(["HSET", joinAlertsKey(tenant), alert.endpoint, JSON.stringify(alert)]);
+}
+
+/** The Google Play app's alerts for this phone, by its registration token. */
+export async function addAndroidAlert(tenant: string, userId: string, token: string) {
+  const alert: Alert = { userId, endpoint: `fcm:${token}`, fcm: token, addedAt: new Date().toISOString() };
   await kvCall(["HSET", joinAlertsKey(tenant), alert.endpoint, JSON.stringify(alert)]);
 }
 
@@ -254,6 +262,16 @@ async function pushTo(
         }
         return;
       }
+      // the Google Play app: the same, through Firebase
+      if (a.fcm) {
+        const r = await sendFcm(a.fcm, { ...message, url: tenantUrl(tenant, message.url) });
+        if (r === "sent") sent++;
+        else {
+          console.log(`${what} alert to an Android app refused (${r})`);
+          if (r === "gone") await removeJoinAlert(tenant, a.endpoint).catch(() => {});
+        }
+        return;
+      }
       if (!web || !a.keys) return;
       try {
         await webpush.sendNotification({ endpoint: a.endpoint, keys: a.keys }, payload);
@@ -395,7 +413,7 @@ export async function notifyKitDone(tenant: string, userId: string, clubName: st
 }
 
 /**
- * The subs reminder for treasurers with the App Store app's alerts on: the
+ * The subs reminder for treasurers with the App Store or Google Play app's alerts on: the
  * subs tracker's own reminders are web push, which doesn't reach the app.
  * Returns how many phones took it. Never throws.
  */
@@ -406,11 +424,13 @@ export async function notifyTreasurersInApp(tenant: string, message: { title: st
     );
     // every treasurer's notifications, app or not
     await addToInbox(tenant, [...treasurers], { kind: "subs", ...message });
-    if (!apnsConfigured()) return 0;
-    const phones = (await listAlerts(tenant)).filter((a) => a.apns && treasurers.has(a.userId));
+    if (!apnsConfigured() && !fcmConfigured()) return 0;
+    const phones = (await listAlerts(tenant)).filter((a) => (a.apns || a.fcm) && treasurers.has(a.userId));
     let sent = 0;
     for (const a of phones) {
-      const r = await sendApns(a.apns!, { ...message, url: tenantUrl(tenant, message.url) });
+      const r = a.apns
+        ? await sendApns(a.apns, { ...message, url: tenantUrl(tenant, message.url) })
+        : await sendFcm(a.fcm!, { ...message, url: tenantUrl(tenant, message.url) });
       if (r === "sent") sent++;
       else if (r === "gone") await removeJoinAlert(tenant, a.endpoint).catch(() => {});
     }
@@ -430,6 +450,12 @@ export async function sendTestAlert(tenant: string, userId: string, endpoint: st
     if (r === "sent") return null;
     if (r === "gone") await removeJoinAlert(tenant, alert.endpoint).catch(() => {});
     return r === "gone" ? "This phone's alerts have expired — turn them off and on again" : `Apple refused it (${r})`;
+  }
+  if (alert.fcm) {
+    const r = await sendFcm(alert.fcm, { title: "Test alert", body: "Alerts are working on this phone.", url: tenantUrl(tenant, "/account#alerts") });
+    if (r === "sent") return null;
+    if (r === "gone") await removeJoinAlert(tenant, alert.endpoint).catch(() => {});
+    return r === "gone" ? "This phone's alerts have expired — turn them off and on again" : `Google refused it (${r})`;
   }
   if (!alert.keys || !(await setUpVapid(tenantUrl(tenant)))) return "Phone alerts aren't set up on this hub";
   try {
