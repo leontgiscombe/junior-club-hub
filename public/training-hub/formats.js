@@ -1,6 +1,6 @@
 /* The Training Hub for every age group. The page itself (index.html) is the
-   7v7 hub for under-9s and under-10s; this adds 5v5 (under-7s and 8s), 9v9
-   (under-11s and 12s) and 11v11 (under-13s up), each with its own guide,
+   7v7 hub for under-10s and under-11s; this adds 5v5 (under-7s to 9s), 9v9
+   (under-12s and 13s) and 11v11 (under-14s up), each with its own guide,
    quiz, skill challenges, tips and positions. Which one shows is the player's
    team's format (Coach Admin → Settings → the team's "Match format"), or the
    one picked on this phone. Uses the page's pitch drawing (buildPitch, P, B, A,
@@ -69,7 +69,7 @@ function pickQs(list, starts){
     WinBack(s){buildPitch(s);team(s,[[18,100,"GK"],[90,100,"D"],[160,40,"L"],[160,160,"R"],[218,100,"S"]]);opp(s,[[180,100],[260,60],[302,100,"GK"]]);B(s,168,100);run(s,218,100,194,100);run(s,160,40,174,84);run(s,160,160,174,116);},
   };
   HUB_FORMATS["5v5"]={
-    label:"5v5", shape:"1-2-1", ages:"Under 7s & 8s",
+    label:"5v5", shape:"1-2-1", ages:"Under 7s to 9s",
     diagrams:D5,
     guideCats:[
       {id:"team",name:"Team",icon:"👥",bg:"#37474f"},
@@ -344,7 +344,7 @@ function pickQs(list, starts){
     InBehind(s){buildPitch(s);team(s,[[18,100,"GK"],[150,95,"CM"],[240,100,"ST"],[215,30,"LW"],[215,170,"RW"]]);opp(s,[[252,75],[252,125],[302,100,"GK"]]);B(s,162,95);line(s,252,"");pass(s,164,95,286,88);run(s,244,96,284,86);},
   };
   HUB_FORMATS["9v9"]={
-    label:"9v9", shape:"3-2-3", ages:"Under 11s & 12s",
+    label:"9v9", shape:"3-2-3", ages:"Under 12s & 13s",
     diagrams:D9,
     guideCats:[
       {id:"team",name:"Team",icon:"👥",bg:"#37474f"},
@@ -723,7 +723,7 @@ function pickQs(list, starts){
     NearPost(s){buildPitch(s);team(s,[[296,172,"RW"],[250,100,"ST"],[230,64,"CM"]]);opp(s,[[272,78],[262,142],[306,100,"GK"]]);B(s,300,176);el("path",{d:"M296,166 Q302,142 292,126",stroke:"#f9a825","stroke-width":2.5,fill:"none","marker-end":"url(#a)"},s);run(s,254,104,286,120);Lbl(s,214,128,"NEAR POST",undefined,undefined,56);},
   };
   HUB_FORMATS["11v11"]={
-    label:"11v11", shape:"4-3-3", ages:"Under 13s and up",
+    label:"11v11", shape:"4-3-3", ages:"Under 14s and up",
     diagrams:D11,
     guideCats:[
       {id:"team",name:"Team",icon:"👥",bg:"#37474f"},
