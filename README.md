@@ -48,7 +48,10 @@ Upstash Redis database, set up for a club from one settings file.
   coach-only **Minutes** tab: a match clock and tap-to-sub, starting from the
   line-up, that works out each child's time on the pitch (saved on the phone
   first, so a pitch with no signal loses nothing; other coaches' phones follow
-  it), or minutes typed in afterwards. **Coach Admin → Playing Time**
+  it), or minutes typed in afterwards. The game's length starts from the
+  team's last timed game, else The FA's longest for its age group (2026/27:
+  U8–U9 40, U10–U11 50, U12–U13 60, U14–U15 70, U16 80, U17+ 90 minutes), and
+  the clock shows when half time or full time is due. **Coach Admin → Playing Time**
   (`/admin/stats/playing-time`) adds them up: each child's share of the
   minutes they could have played (only games they were picked for count),
   for the season, the last 4 games or league games.

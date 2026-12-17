@@ -20,8 +20,9 @@ import ChildReplies from "../../../fixtures/ChildReplies";
 import ShareResult from "../../../fixtures/ShareResult";
 import { LINEUP_FORMATIONS, isLineupFormation, sizeOfFormat } from "@/lib/lineups";
 import { playerPhotoVersions } from "@/lib/playerPhoto";
-import { getPlayTime } from "@/lib/playingTimeStorage";
-import { usualGameMinutes } from "@/lib/playingTime";
+import { getPlayTime, listPlayTimes } from "@/lib/playingTimeStorage";
+import { faGameMinutes, formatGameMinutes } from "@/lib/playingTime";
+import { teamAge } from "@/lib/clubSettings";
 import Minutes from "./Minutes";
 
 export const dynamic = "force-dynamic";
@@ -63,6 +64,7 @@ export default async function CoachGame({ params, searchParams }: { params: Prom
   // the players with a photo (for the line-up), by version so a new one shows straight away
   // the game's playing time, for the Minutes tab
   const playTime = tab === "minutes" ? await getPlayTime(match.id).catch(() => null) : null;
+  const length = tab === "minutes" ? await gameLength(match, team) : { min: 0, why: "" };
   const photos = tab === "lineup" ? await playerPhotoVersions().catch(() => ({}) as Record<string, string>) : {};
   // the games after this one in a repeating series, not yet played
   const series = match.seriesId ? (await listMatches().catch(() => [])).filter((g) => g.seriesId === match.seriesId).sort((a, b) => a.date.localeCompare(b.date)) : [];
@@ -312,7 +314,8 @@ export default async function CoachGame({ params, searchParams }: { params: Prom
                 starters={startersOf(match.lineup)}
                 initial={playTime}
                 me={v.person.name}
-                usualMinutes={usualGameMinutes(match.lineup?.slots.length || sizeOfFormat(teamFormat(team)))}
+                lengthMin={length.min}
+                lengthWhy={length.why}
               />
             ) : (
               <div className={`${card} px-6 py-10 text-center text-sm ${sub}`}>No players to pick from yet.</div>
@@ -322,6 +325,26 @@ export default async function CoachGame({ params, searchParams }: { params: Prom
       </div>
     </main>
   );
+}
+
+/**
+ * How long this team's games are, to start the Minutes tab from: the length
+ * its last timed game had (a league's own, once a coach has set it), else
+ * The FA's longest for its age group, else for its format.
+ */
+async function gameLength(
+  match: NonNullable<Awaited<ReturnType<typeof getMatch>>>,
+  team: Parameters<typeof teamFormat>[0] & { slug: string },
+): Promise<{ min: number; why: string }> {
+  const [times, games] = await Promise.all([listPlayTimes().catch(() => ({}) as Awaited<ReturnType<typeof listPlayTimes>>), listMatches().catch(() => [])]);
+  const last = games
+    .filter((g) => g.team === match.team && g.id !== match.id && times[g.id]?.lengthMin)
+    .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))[0];
+  if (last) return { min: times[last.id].lengthMin, why: "The same as the team's last timed game" };
+  const age = teamAge(team);
+  if (age) return { min: faGameMinutes(age), why: `The FA's longest for Under ${age}s` };
+  const size = sizeOfFormat(teamFormat(team));
+  return { min: formatGameMinutes(size), why: `The FA's longest for ${size}v${size}` };
 }
 
 /** The line-up's players and where they play ("GK", "DEF"…), to start the Minutes tab from. */
