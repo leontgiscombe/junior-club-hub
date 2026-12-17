@@ -128,12 +128,12 @@ export const FORMATIONS: Record<GameFormat, readonly string[]> = {
   "9v9": ["3-2-3", "3-3-2"],
   "11v11": ["4-3-3", "4-4-2"],
 };
-/** Each format's ages, as clubs say it: "Under 9s & 10s" (for teams saved before they had a year). */
+/** Each format's ages, as clubs say it: "Under 10s & 11s" (for teams saved before they had a year). */
 export const FORMAT_AGES: Record<GameFormat, string> = {
-  "5v5": "Under 7s & 8s",
-  "7v7": "Under 9s & 10s",
-  "9v9": "Under 11s & 12s",
-  "11v11": "Under 13s and up",
+  "5v5": "Under 7s to 9s",
+  "7v7": "Under 10s & 11s",
+  "9v9": "Under 12s & 13s",
+  "11v11": "Under 14s and up",
 };
 
 /** The age groups a team can be, one year each: Under 6s to Under 18s. */
@@ -143,9 +143,14 @@ export const isTeamAge = (v: unknown): v is number => TEAM_AGES.includes(v as (t
 /** An age group as clubs say it: "Under 9s". */
 export const ageName = (age: number) => `Under ${age}s`;
 
-/** The match format an age group plays — the FA's: up to U8 5v5, U9–U10 7v7, U11–U12 9v9, U13 and up 11v11. */
+/**
+ * The match format an age group plays — The FA's from 2026/27 (England
+ * Football's "Future Fit"): U8–U9 5v5, U10–U11 7v7, U12–U13 9v9, U14 and up
+ * 11v11. Under 7s play 3v3, which has no Training Hub content of its own, so
+ * they get 5v5's.
+ */
 export function ageFormat(age: number): GameFormat {
-  return age <= 8 ? "5v5" : age <= 10 ? "7v7" : age <= 12 ? "9v9" : "11v11";
+  return age <= 9 ? "5v5" : age <= 11 ? "7v7" : age <= 13 ? "9v9" : "11v11";
 }
 
 /** An age in a team's name ("U8 Blues", "Under 12s"), if it has one. */
