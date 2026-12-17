@@ -10,6 +10,7 @@ export const TILE_COLOURS = {
   stats: "bg-indigo-600",
   results: "bg-sky-700",
   potm: "bg-amber-600",
+  playingTime: "bg-lime-700",
   awards: "bg-rose-600",
   camera: "bg-violet-600",
   kit: "bg-blue-700",

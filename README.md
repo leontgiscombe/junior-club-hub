@@ -44,7 +44,14 @@ Upstash Redis database, set up for a club from one settings file.
   team's own to start with; they get their own alert), and a message, then
   send it to the families. Each game's coach page has Overview (sending,
   reminders, the coach's own availability, the result), Attendance (coming,
-  can't come, no reply; coaches' availability) and a coach-only Line-up.
+  can't come, no reply; coaches' availability), a coach-only Line-up and a
+  coach-only **Minutes** tab: a match clock and tap-to-sub, starting from the
+  line-up, that works out each child's time on the pitch (saved on the phone
+  first, so a pitch with no signal loses nothing; other coaches' phones follow
+  it), or minutes typed in afterwards. **Coach Admin → Playing Time**
+  (`/admin/stats/playing-time`) adds them up: each child's share of the
+  minutes they could have played (only games they were picked for count),
+  for the season, the last 4 games or league games.
   The ground box searches as you type: grounds played at before, then Apple
   Maps (MapKit JS search, leaning towards the club's own grounds); picking
   one fills in the ground and its full address. Without MapKit set up, it

@@ -22,6 +22,7 @@ const TILE: Record<string, { colour: string; icon: React.ReactNode }> = {
   "/admin/fixtures": { colour: TILE_COLOURS.fixtures, icon: <><rect x="4" y="5" width="16" height="16" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" /><circle cx="12" cy="15.5" r="2" /></> },
   "/admin/stats/matches": { colour: TILE_COLOURS.matches, icon: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M12 5v14M7 10v4M15.5 10h2v4h-2z" /></> },
   "/admin/stats/training": { colour: TILE_COLOURS.trainingLog, icon: <><rect x="4" y="5" width="16" height="16" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" /></> },
+  "/admin/stats/playing-time": { colour: TILE_COLOURS.playingTime, icon: <><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M10 2h4" /></> },
   "/admin/stats/player-of-the-month": { colour: TILE_COLOURS.potm, icon: <path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z" /> },
   "/admin/awards": { colour: TILE_COLOURS.awards, icon: <path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z" /> },
   "/admin/training/plans": { colour: TILE_COLOURS.plans, icon: <><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5M9 13h7M9 17h7" /></> },
@@ -66,6 +67,12 @@ const TOOLS: {
     icon: "🏃",
     title: "Training Log",
     body: "Every training session, and who was best trainer.",
+  },
+  {
+    path: "/admin/stats/playing-time",
+    icon: "⏱",
+    title: "Playing Time",
+    body: "How much of the game each child has had, from the Minutes tab on each game. Coaches only.",
   },
   {
     path: "/admin/stats/player-of-the-month",

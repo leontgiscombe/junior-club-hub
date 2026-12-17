@@ -55,6 +55,7 @@ export const PAGES: PageEntry[] = [
   { title: "Match Log", where: "Coach Admin", href: "/admin/stats/matches", words: "matches fixtures games goals scorers assists result score add match", who: "coach" },
   { title: "Training Log", where: "Coach Admin", href: "/admin/stats/training", words: "training sessions best trainer cancel no training", who: "coach" },
   { title: "Stats Tracker", where: "Coach Admin", href: "/admin/stats", words: "stats goals assists appearances saves totals csv", who: "coach" },
+  { title: "Playing Time", where: "Coach Admin", href: "/admin/stats/playing-time", words: "minutes playing time match clock subs substitutions fair game time", who: "coach" },
   { title: "Player of the Month", where: "Coach Admin", href: "/admin/stats/player-of-the-month", words: "potm award poster monthly", who: "coach", feature: "playerOfMonth" },
   { title: "Season Presentation", where: "Coach Admin", href: "/admin/stats/presentation", words: "end of season awards presentation night", who: "coach" },
   { title: "Training Plans", where: "Coach Admin", href: "/admin/training/plans", words: "plans drills sessions library weeks", who: "coach", feature: "trainingPlans" },
