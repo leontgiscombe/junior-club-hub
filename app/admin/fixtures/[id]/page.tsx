@@ -20,6 +20,9 @@ import ChildReplies from "../../../fixtures/ChildReplies";
 import ShareResult from "../../../fixtures/ShareResult";
 import { LINEUP_FORMATIONS, isLineupFormation, sizeOfFormat } from "@/lib/lineups";
 import { playerPhotoVersions } from "@/lib/playerPhoto";
+import { getPlayTime } from "@/lib/playingTimeStorage";
+import { usualGameMinutes } from "@/lib/playingTime";
+import Minutes from "./Minutes";
 
 export const dynamic = "force-dynamic";
 
@@ -27,11 +30,11 @@ export async function generateMetadata() {
   return { title: `Game – ${(await getClub()).name}` };
 }
 
-type Tab = "overview" | "attendance" | "lineup";
+type Tab = "overview" | "attendance" | "lineup" | "minutes";
 
 export default async function CoachGame({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { id } = await params;
-  const tab: Tab = ((t) => (t === "attendance" || t === "lineup" ? t : "overview"))((await searchParams).tab);
+  const tab: Tab = ((t) => (t === "attendance" || t === "lineup" || t === "minutes" ? t : "overview"))((await searchParams).tab);
   const v = await coachViewer(`/admin/fixtures/${id}`);
   const match = await getMatch(id).catch(() => null);
   if (!match) notFound();
@@ -58,6 +61,8 @@ export default async function CoachGame({ params, searchParams }: { params: Prom
   // the coach's own children invited to it, if they're a parent too
   const myKids = myPlayersIn(v.person, invited);
   // the players with a photo (for the line-up), by version so a new one shows straight away
+  // the game's playing time, for the Minutes tab
+  const playTime = tab === "minutes" ? await getPlayTime(match.id).catch(() => null) : null;
   const photos = tab === "lineup" ? await playerPhotoVersions().catch(() => ({}) as Record<string, string>) : {};
   // the games after this one in a repeating series, not yet played
   const series = match.seriesId ? (await listMatches().catch(() => [])).filter((g) => g.seriesId === match.seriesId).sort((a, b) => a.date.localeCompare(b.date)) : [];
@@ -66,7 +71,7 @@ export default async function CoachGame({ params, searchParams }: { params: Prom
   const tabs: { id: Tab; label: string }[] = [
     { id: "overview", label: "Overview" },
     { id: "attendance", label: `Attendance${invited.length ? ` ${t.yes}/${invited.length}` : ""}` },
-    ...(!match.calledOff ? [{ id: "lineup" as const, label: "Line-up" }] : []),
+    ...(!match.calledOff ? [{ id: "lineup" as const, label: "Line-up" }, { id: "minutes" as const, label: "Minutes" }] : []),
   ];
 
   return (
@@ -81,7 +86,7 @@ export default async function CoachGame({ params, searchParams }: { params: Prom
               replace
               role="tab"
               aria-selected={tab === x.id}
-              className={`rounded-xl py-2 text-center text-sm font-bold ${tab === x.id ? "bg-white shadow-sm dark:bg-[#2c2c2e]" : "text-gray-600 dark:text-gray-300"}`}
+              className={`rounded-xl px-0.5 py-2 text-center text-[13px] font-bold leading-tight ${tab === x.id ? "bg-white shadow-sm dark:bg-[#2c2c2e]" : "text-gray-600 dark:text-gray-300"}`}
             >
               {x.label}
             </Link>
@@ -289,9 +294,41 @@ export default async function CoachGame({ params, searchParams }: { params: Prom
             )}
           </section>
         )}
+        {tab === "minutes" && !match.calledOff && (
+          <section className="flex flex-col gap-2">
+            <p className={`flex items-center gap-1.5 px-1 text-sm ${sub}`}>
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true">
+                <rect x="5" y="11" width="14" height="10" rx="2" />
+                <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+              </svg>
+              Only coaches can see playing time.
+            </p>
+            {squad.length ? (
+              <Minutes
+                matchId={match.id}
+                team={match.team}
+                squad={[...invited, ...squad.filter((p) => !invited.includes(p))].map((p) => ({ id: p.id, name: p.name, answer: replies.players[p.id]?.answer ?? null }))}
+                invited={invited.map((p) => p.id)}
+                starters={startersOf(match.lineup)}
+                initial={playTime}
+                me={v.person.name}
+                usualMinutes={usualGameMinutes(match.lineup?.slots.length || sizeOfFormat(teamFormat(team)))}
+              />
+            ) : (
+              <div className={`${card} px-6 py-10 text-center text-sm ${sub}`}>No players to pick from yet.</div>
+            )}
+          </section>
+        )}
       </div>
     </main>
   );
+}
+
+/** The line-up's players and where they play ("GK", "DEF"…), to start the Minutes tab from. */
+function startersOf(lineup: NonNullable<Awaited<ReturnType<typeof getMatch>>>["lineup"]): { id: string; pos: string }[] {
+  if (!lineup) return [];
+  const labels = lineup.formation === "custom" ? [] : lineupSlots(lineup.formation).map((s) => s.label);
+  return lineup.slots.flatMap((id, i) => (id ? [{ id, pos: labels[i] ?? (i === 0 ? "GK" : "") }] : []));
 }
 
 function Lineup({
