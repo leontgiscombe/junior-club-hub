@@ -14,7 +14,8 @@ const KEY = "playtime";
 const parse = (v: unknown): PlayTime | null => {
   try {
     const p = (typeof v === "string" ? JSON.parse(v) : v) as PlayTime;
-    return p && Array.isArray(p.players) ? p : null;
+    // games timed before they had a length
+    return p && Array.isArray(p.players) ? { ...p, lengthMin: p.lengthMin ?? 0 } : null;
   } catch {
     return null;
   }

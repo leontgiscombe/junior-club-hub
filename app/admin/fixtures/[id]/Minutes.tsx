@@ -10,7 +10,7 @@
 // once, the newest change wins.
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ask, toast } from "@/lib/dialog";
+import { ask, askText, toast } from "@/lib/dialog";
 import { haptic } from "@/lib/haptics";
 import {
   addPlayer,
@@ -25,9 +25,11 @@ import {
   playerMs,
   removePlayer,
   reopenGame,
+  setLength,
   startClock,
   substitute,
   typedIn,
+  MINUTE,
   type PlayTime,
 } from "@/lib/playingTime";
 
@@ -68,7 +70,8 @@ export default function Minutes({
   starters,
   initial,
   me,
-  usualMinutes,
+  lengthMin,
+  lengthWhy,
 }: {
   matchId: string;
   team: string;
@@ -81,8 +84,10 @@ export default function Minutes({
   initial: PlayTime | null;
   /** this coach's name */
   me: string;
-  /** the usual length of a game for this team, in minutes */
-  usualMinutes: number;
+  /** how long a game is for this team, in minutes, to start from */
+  lengthMin: number;
+  /** where that comes from ("The FA's for Under 10s") */
+  lengthWhy: string;
 }) {
   const [pt, setPt] = useState<PlayTime | null>(initial);
   const [pending, setPending] = useState(false);
@@ -214,7 +219,7 @@ export default function Minutes({
   const openEditor = (from: PlayTime | null, players: string[]) => {
     const total = from ? mins(gameMs(from, at())) : 0;
     setEditing({
-      game: String(total || usualMinutes),
+      game: String(total || from?.lengthMin || lengthMin),
       rows: players.map((id) => {
         const p = from?.players.find((x) => x.id === id);
         return { id, minutes: from && p ? String(mins(playerMs(from, p, at()))) : "" };
@@ -308,7 +313,7 @@ export default function Minutes({
   }
 
   // ---- before kick-off: who's playing, and who starts ----
-  if (!pt) return <Setup matchId={matchId} squad={squad.filter((p) => invited.includes(p.id))} starters={starters} me={me} onStart={apply} onType={(ids) => openEditor(null, ids)} />;
+  if (!pt) return <Setup matchId={matchId} squad={squad.filter((p) => invited.includes(p.id))} starters={starters} me={me} lengthMin={lengthMin} lengthWhy={lengthWhy} onStart={apply} onType={(ids) => openEditor(null, ids)} />;
 
   const game = gameMs(pt, now);
   // in position order, keeper first, so a sub takes the place of who they replaced
@@ -379,17 +384,37 @@ export default function Minutes({
     setPicked("");
   };
   const otherPhone = pt.by && pt.by !== me && now - pt.updatedAt < 15 * 60_000;
+  // each half is half the game; its time up is shown, never stops the clock
+  const halfTarget = pt.lengthMin ? (pt.lengthMin * MINUTE) / 2 : 0;
+  const timeUp = halfTarget > 0 && pt.half > 0 && halfMs(pt, now) >= halfTarget && !(pt.halfMs === 0 && !running);
+  const changeLength = async () => {
+    const v = await askText("How long is the game, in minutes?\n\nTwo halves of half that each.", String(pt.lengthMin || lengthMin));
+    if (v == null) return;
+    const n = Math.round(Number(v));
+    if (!Number.isFinite(n) || n < 10 || n > 180) return toast("A game between 10 and 180 minutes", "error");
+    apply(setLength(pt, n, at(), me));
+  };
 
   return (
     <section className="flex flex-col gap-3">
       <div className={`${card} flex flex-col gap-3 p-4`}>
         <div className="flex items-baseline justify-between gap-2">
-          <span className={heading.replace("px-1 ", "")}>{label}</span>
+          <span className={timeUp ? "text-[13px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400" : heading.replace("px-1 ", "")}>
+            {timeUp ? (pt.half >= 2 ? "Full time is due" : "Half time is due") : label}
+          </span>
           <span className={`text-sm tabular-nums ${sub}`}>Total {clockText(game)}</span>
         </div>
-        <div className="text-6xl font-extrabold tabular-nums tracking-tight" role="timer" aria-live="off">
+        <div
+          className={`text-6xl font-extrabold tabular-nums tracking-tight ${timeUp ? "text-amber-700 dark:text-amber-400" : ""}`}
+          role="timer"
+          aria-live="off"
+        >
           {clockText(halfMs(pt, now))}
         </div>
+        <button type="button" onClick={changeLength} className={`press -mt-1 self-start text-left text-sm ${sub}`}>
+          {pt.lengthMin ? `${pt.lengthMin} min game · halves of ${clockText(halfTarget)}` : "Set how long the game is"} ·{" "}
+          <span className="font-semibold text-green-700 dark:text-green-400">Change</span>
+        </button>
         <div className="flex gap-2">
           <button
             type="button"
@@ -557,6 +582,8 @@ function Setup({
   squad,
   starters,
   me,
+  lengthMin,
+  lengthWhy,
   onStart,
   onType,
 }: {
@@ -564,6 +591,8 @@ function Setup({
   squad: MinutesSquad;
   starters: { id: string; pos: string }[];
   me: string;
+  lengthMin: number;
+  lengthWhy: string;
   onStart: (pt: PlayTime) => void;
   onType: (ids: string[]) => void;
 }) {
@@ -574,6 +603,7 @@ function Setup({
       squad.map((p) => [p.id, start.has(p.id) ? "start" : p.answer === "no" ? "out" : anyYes && p.answer !== "yes" ? "out" : "sub"]),
     );
   });
+  const [length, setLen] = useState(lengthMin);
   const pos = new Map(starters.map((s) => [s.id, s.pos]));
   const count = (k: Choice) => squad.filter((p) => picks[p.id] === k).length;
   const playing = squad.filter((p) => picks[p.id] !== "out").map((p) => p.id);
@@ -582,6 +612,7 @@ function Setup({
     const pt = newPlayTime(
       matchId,
       squad.filter((p) => picks[p.id] !== "out").map((p) => ({ id: p.id, pos: pos.get(p.id) ?? "", on: picks[p.id] === "start" })),
+      length,
       now,
       me,
     );
@@ -595,6 +626,22 @@ function Setup({
       <p className={`px-1 text-sm ${sub}`}>
         Who&apos;s starting comes from the line-up, and the rest who said they can play are subs. Change anything, then kick off when the game starts.
       </p>
+      <div className={`${card} flex items-center gap-3 px-4 py-3`}>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">
+            {length} minute game
+          </span>
+          <span className={`block text-[13px] ${sub}`}>
+            Halves of {clockText((length * MINUTE) / 2)} · {length === lengthMin ? lengthWhy : "changed for this game"}
+          </span>
+        </span>
+        <button type="button" aria-label="Five minutes shorter" disabled={length <= 10} onClick={() => setLen(length - 5)} className="press grid h-11 w-11 place-items-center rounded-full bg-gray-100 text-xl font-bold disabled:opacity-40 dark:bg-white/10">
+          −
+        </button>
+        <button type="button" aria-label="Five minutes longer" disabled={length >= 120} onClick={() => setLen(length + 5)} className="press grid h-11 w-11 place-items-center rounded-full bg-gray-100 text-xl font-bold disabled:opacity-40 dark:bg-white/10">
+          +
+        </button>
+      </div>
       <h2 className={heading}>
         {count("start")} starting · {count("sub")} subs
       </h2>

@@ -32,6 +32,8 @@ export interface PlayTime {
   runningSince: number | null;
   /** full time: the minutes are final */
   ended: boolean;
+  /** how long the game is meant to last, in minutes (two halves); 0 when not said */
+  lengthMin: number;
   /** the players picked for the game: the ones it counts against */
   players: PlayerClock[];
   /** minutes typed in afterwards rather than timed */
@@ -79,9 +81,10 @@ function bank(pt: PlayTime, now: number): PlayTime {
 const stamp = (pt: PlayTime, now: number, by: string): PlayTime => ({ ...pt, updatedAt: now, by });
 
 /** A game ready to start: `starters` on the pitch (with their positions), the rest subs. */
-export function newPlayTime(matchId: string, picked: { id: string; pos: string; on: boolean }[], now: number, by: string): PlayTime {
+export function newPlayTime(matchId: string, picked: { id: string; pos: string; on: boolean }[], lengthMin: number, now: number, by: string): PlayTime {
   return {
     matchId,
+    lengthMin: Math.min(Math.max(0, Math.round(lengthMin)), MAX_GAME_MS / MINUTE),
     half: 0,
     halfMs: 0,
     totalMs: 0,
@@ -166,6 +169,7 @@ export function typedIn(
   const total = Math.min(Math.max(0, Math.round(gameMinutes)), MAX_GAME_MS / MINUTE) * MINUTE;
   return {
     matchId,
+    lengthMin: total / MINUTE,
     half: Math.max(before?.half ?? 0, 2),
     halfMs: 0,
     totalMs: total,
@@ -184,8 +188,29 @@ export function typedIn(
   };
 }
 
-/** The usual length of a game (minutes) for a team size, to start the typed-in form from. */
-export function usualGameMinutes(size: number): number {
+/** A different length for the game (minutes), before or during it. */
+export function setLength(pt: PlayTime, lengthMin: number, now: number, by: string): PlayTime {
+  return stamp({ ...pt, lengthMin: Math.min(Math.max(0, Math.round(lengthMin)), MAX_GAME_MS / MINUTE) }, now, by);
+}
+
+/**
+ * The longest a game may last for an age group (Under 10s is 10), in minutes,
+ * as The FA's youth football rules set it from 2026/27 (England Football's
+ * "Future Fit" formats): U7 3v3, U8–U9 5v5 40, U10–U11 7v7 50, U12–U13 9v9 60,
+ * then 11v11: U14–U15 70, U16 80, U17 and up 90. Leagues may play less; the
+ * Minutes tab starts from the length the team's last timed game had.
+ */
+export function faGameMinutes(age: number): number {
+  if (age <= 9) return 40;
+  if (age <= 11) return 50;
+  if (age <= 13) return 60;
+  if (age <= 15) return 70;
+  if (age <= 16) return 80;
+  return 90;
+}
+
+/** The same from a format, for a team with no age group set. */
+export function formatGameMinutes(size: number): number {
   if (size <= 5) return 40;
   if (size <= 7) return 50;
   if (size <= 9) return 60;
@@ -223,6 +248,7 @@ export function cleanPlayTime(raw: unknown, matchId: string, allowed: Set<string
   const running = r.runningSince == null ? null : num(r.runningSince, now + 60_000);
   return {
     matchId,
+    lengthMin: num(r.lengthMin, MAX_GAME_MS / MINUTE),
     half: num(r.half, 20),
     halfMs: num(r.halfMs, MAX_GAME_MS),
     totalMs: num(r.totalMs, MAX_GAME_MS),
