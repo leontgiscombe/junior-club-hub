@@ -207,9 +207,10 @@ export default function PrivacyPage() {
               them on.
             </>,
             <>
-              <strong>Stripe</strong> and <strong>Apple</strong> — take a club&apos;s subscription
-              payments (Apple when it subscribes in the App Store app). They handle the card and
-              payment details; we never see or keep them.
+              <strong>Stripe</strong>, <strong>Apple</strong> and <strong>Google Play</strong> — take a
+              club&apos;s subscription payments (Apple when it subscribes in the App Store app, Google
+              Play when it subscribes in the Android app). They handle the card and payment details;
+              we never see or keep them.
             </>,
             <>
               <strong>RevenueCat</strong> — keeps track of each club&apos;s subscription (its plan
