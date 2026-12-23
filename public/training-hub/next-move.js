@@ -2,12 +2,13 @@
    is the screen; the situations and rules are in next-move-engine.js. Pick Run,
    Pass, Dribble or Shoot and the squares that can be tapped light up; then the
    reds have their turn. Stars are kept with the quiz's personal bests
-   (getPB/setPB), so they follow a player to a new device. 5v5 and 7v7 only, for now. */
+   (getPB/setPB), so they follow a player to a new device. 5v5, 7v7 and 9v9, for now. */
 (function () {
   var G = NextMove, SQ = 40, COLOURS = { gk: ["#f9a825", "#e65100"], us: ["#1b5e20", "#fff"], hi_mid: ["#1565c0", "#fff"], hi_wide: ["#6a1b9a", "#fff"], hi_st: ["#e65100", "#fff"] };
   var LOST = {
     cut: ["Cut out!", "A red was in the way of that pass. Look for a clear line, or run someone into one first."],
     tackled: ["Tackled!", "A red right next to the ball wins it. Keep a square away, or stay on the diagonal."],
+    offside: ["Offside!", "They were past the orange line before the pass. Run and pass in the same turn to get in behind."],
     blocked: ["Blocked!", "There was a red in front of the shot. Find a square with a clear way to goal."],
     turns: ["Out of turns!", "You kept the ball. Can you get there quicker?"]
   };
@@ -34,6 +35,7 @@
     $("nm-list").hidden = false; $("nm-game").hidden = true;
     document.documentElement.classList.remove("nm-playing");
     $("nm-title").textContent = "Next Move";
+    $("nm-offside").hidden = !G.BOARDS[HUB_FMT].offside;
     var box = $("nm-items"); box.innerHTML = "";
     list().forEach(function (s, i) {
       var b = document.createElement("button");
@@ -119,12 +121,16 @@
     busy = false;
     $("nm-result").hidden = true; $("nm-controls").hidden = false;
     draw(viewOf(game));
+    if (game.board.offside) {   // as it was when the turn began
+      var y = G.offsideRow(game) * SQ;
+      el("line", { "class": "nm-line", x1: 0, y1: y, x2: game.board.cols * SQ, y2: y, stroke: "#ff9100", "stroke-width": 3.5, "stroke-dasharray": "10 6" }, svg);
+    }
     var at = game.us[game.ball], pressed = G.nextTo(game.reds, at) >= 0, p = mid(at);
     // who has the ball, in red if it's about to be won off them
     el("circle", { "class": pressed ? "nm-danger" : "", cx: p[0], cy: p[1], r: 18.5, fill: "none", stroke: pressed ? "#ff1744" : "#fff", "stroke-width": pressed ? 4 : 2.4 }, svg);
     var runners = Object.keys(game.us).filter(function (k) { return G.runs(game, k).length; });
     if (mode === "run" && !runners.length) mode = "pass";
-    if (mode === "pass") G.passes(game).forEach(function (k) { ring(game.us[k], "Pass to " + name(k), function (key) { ball({ t: "pass", who: k }, key); }); });
+    if (mode === "pass") G.passes(game).forEach(function (k) { ring(game.us[k], "Pass to " + name(k) + (G.isOffside(game, k) ? " (offside)" : ""), function (key) { ball({ t: "pass", who: k }, key); }); });
     if (mode === "dribble") G.dribbles(game).forEach(function (sq) { dot(sq, "Dribble to " + place(sq), function (key) { ball({ t: "dribble", to: sq }, key); }); });
     if (mode === "run") {
       if (who) G.runs(game, who).forEach(function (sq) { dot(sq, name(who) + " runs to " + place(sq), function (key) { runTo(sq, key); }); });
@@ -192,6 +198,7 @@
       text = from + " passes to " + name(m.who);
       v = viewOf(after);
       if (after.over === "cut") v.ball = mid(game.reds[after.by]);
+      if (after.over === "offside") v.ball = feet(v.us[m.who]);
     } else { text = from + " dribbles"; v = viewOf(after); }
     keep(v, text, true);
     slide(before, v, m.t === "dribble" ? 320 : 420, function () {
