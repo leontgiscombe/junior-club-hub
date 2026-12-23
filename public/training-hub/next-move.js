@@ -2,7 +2,7 @@
    is the screen; the situations and rules are in next-move-engine.js. Pick Run,
    Pass, Dribble or Shoot and the squares that can be tapped light up; then the
    reds have their turn. Stars are kept with the quiz's personal bests
-   (getPB/setPB), so they follow a player to a new device. 5v5, 7v7 and 9v9, for now. */
+   (getPB/setPB), so they follow a player to a new device. Every format has its own situations. */
 (function () {
   var G = NextMove, SQ = 40, COLOURS = { gk: ["#f9a825", "#e65100"], us: ["#1b5e20", "#fff"], hi_mid: ["#1565c0", "#fff"], hi_wide: ["#6a1b9a", "#fff"], hi_st: ["#e65100", "#fff"] };
   var LOST = {
