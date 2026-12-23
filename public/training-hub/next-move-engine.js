@@ -9,9 +9,12 @@
    right next to the ball (not diagonally) wins it; if there isn't one, the
    nearest comes one square towards the ball and one other moves a square to
    cover. So a red who has just arrived can always be seen, and there's a turn
-   to get away. Nothing is random: the same moves always end the same way. */
+   to get away. Nothing is random: the same moves always end the same way.
+
+   9v9 has offside, judged from where the player was when our turn began: a run
+   and the pass to it happen together, so a run timed with the pass is onside. */
 var NextMove = (function () {
-  var BOARDS = { "5v5": { cols: 5, rows: 8, pass: 3 }, "7v7": { cols: 7, rows: 9, pass: 4 } };
+  var BOARDS = { "5v5": { cols: 5, rows: 8, pass: 3 }, "7v7": { cols: 7, rows: 9, pass: 4 }, "9v9": { cols: 9, rows: 10, pass: 4, offside: true } };
   var RUN = 2;
 
   /* ── The situations ──
@@ -20,7 +23,7 @@ var NextMove = (function () {
      side of it) and keep it there. turns: how many we have. bonus: the
      coaching point, for the third star. example: one way of doing it, for
      "Show me". names: what our players are called in the format's other
-     formation. In the words, {D} is that player's name. */
+     formation ("" for its usual one). In the words, {D} is that player's name. */
   var SITUATIONS = {
     "5v5": [
       { id: "1", title: "Keeper’s Ball", brief: "Your keeper has the ball. Get it over the halfway line.",
@@ -105,6 +108,48 @@ var NextMove = (function () {
         goal: { t: "score" }, bonus: { t: "run", text: "Pass to someone who has just made a run" },
         names: { "3-2-1": { DL: "CB", DR: "CM", LM: "LWB", CM: "CM", RM: "RWB" } },
         example: [{ run: ["CM", 2, 2], t: "pass", who: "CM" }, { t: "shoot" }] }
+    ],
+    "9v9": [
+      { id: "1", title: "Beat the Press", brief: "Three reds are pressing your keeper. Get the ball over the halfway line.",
+        hint: "The full backs can split wide. Who does that pull the reds away from?",
+        why: "Big when we have it: stretch the press and there’s always a gap to play through.",
+        us: { GK: [4, 9], LB: [2, 7], CB: [4, 7], RB: [6, 7], LCM: [3, 6], RCM: [5, 6], LW: [1, 4], ST: [4, 3], RW: [7, 4] }, ball: "GK",
+        reds: [[3, 5], [5, 5], [4, 5], [2, 4], [6, 4], [2, 2], [4, 2], [6, 2], [4, 0]], turns: 6,
+        goal: { t: "row", row: 4 }, bonus: { t: "run", text: "Pass to someone who has just made a run" },
+        names: { "": { LCM: "CM", RCM: "CM" }, "3-3-2": { LW: "LM", RW: "RM", LCM: "CM", RCM: "ST" } },
+        example: [{ run: ["LB", 0, 5], t: "pass", who: "LB" }, { t: "dribble", to: [0, 4] }] },
+      { id: "2", title: "Switch the Play", brief: "The left side is packed. Get the ball to the right and into the yellow squares.",
+        hint: "Go back to go across. {RW} is waiting on the far side.",
+        why: "The reds slide across to the ball. Move it quicker than they can run and the far side is open.",
+        us: { GK: [4, 9], LB: [1, 7], CB: [4, 8], RB: [7, 7], LCM: [2, 5], RCM: [5, 6], LW: [0, 5], ST: [4, 3], RW: [8, 5] }, ball: "LW",
+        reds: [[0, 3], [1, 4], [3, 5], [3, 4], [5, 4], [3, 2], [4, 2], [6, 2], [4, 0]], turns: 6,
+        goal: { t: "row", row: 3, side: "right" }, bonus: { t: "back", text: "Use a pass backwards to get there" },
+        names: { "": { LCM: "CM", RCM: "CM" }, "3-3-2": { LW: "LM", RW: "RM", RCM: "CM", LCM: "ST" } },
+        example: [{ t: "pass", who: "CB" }, { t: "pass", who: "RW" }, { t: "dribble", to: [8, 4] }, { t: "dribble", to: [8, 3] }] },
+      { id: "3", title: "Time Your Run", brief: "Their defence has pushed up high. Get in behind it, into the yellow squares.",
+        hint: "If you’re past the orange line before the pass, you’re offside. Run and pass in the same turn.",
+        why: "Start level with the last defender and go as the pass is played. Too early and you’re offside.",
+        us: { GK: [4, 9], LB: [2, 7], CB: [4, 7], RB: [6, 7], LCM: [3, 6], RCM: [5, 5], LW: [0, 4], ST: [5, 4], RW: [8, 3] }, ball: "CB",
+        reds: [[2, 3], [4, 3], [5, 3], [3, 4], [3, 5], [2, 5], [7, 4], [5, 8], [4, 0]], turns: 5,
+        goal: { t: "row", row: 2 }, bonus: { t: "behind", text: "Pass as the runner goes in behind" },
+        names: { "": { LCM: "CM", RCM: "CM" }, "3-3-2": { LW: "LM", RW: "RM", RCM: "CM", LCM: "ST" } },
+        example: [{ t: "pass", who: "RCM" }, { run: ["RW", 7, 2], t: "pass", who: "RW" }] },
+      { id: "4", title: "The Overlap", brief: "{RW} has the ball with a red in the way. Get it into the yellow squares.",
+        hint: "{RB} can run round the outside. When the reds chase, who do they leave?",
+        why: "The overlap pulls a defender wide. Use the runner, or use the space they’ve made.",
+        us: { GK: [4, 9], LB: [1, 7], CB: [4, 7], RB: [8, 6], LCM: [3, 6], RCM: [5, 5], LW: [1, 5], ST: [4, 4], RW: [7, 5] }, ball: "RW",
+        reds: [[7, 3], [4, 3], [6, 4], [3, 3], [5, 2], [1, 3], [2, 5], [3, 2], [4, 0]], turns: 6,
+        goal: { t: "row", row: 3 }, bonus: { t: "overlap", text: "Pass to someone who has run past the ball" },
+        names: { "": { LCM: "CM", RCM: "CM" }, "3-3-2": { LW: "LM", RW: "RM", LCM: "CM", RCM: "ST" } },
+        example: [{ run: ["RB", 8, 4], t: "pass", who: "RB" }, { run: ["RW", 6, 3], t: "pass", who: "RW" }] },
+      { id: "5", title: "Pull It Back", brief: "You’ve got to the corner but the angle’s too tight. Score a goal!",
+        hint: "The reds have dropped deep. Who could arrive at the edge of the box?",
+        why: "Defenders run back towards their goal, which leaves space behind them for someone arriving late.",
+        us: { GK: [4, 9], LB: [2, 6], CB: [4, 7], RB: [6, 6], LCM: [3, 4], RCM: [6, 5], LW: [0, 1], ST: [5, 1], RW: [7, 3] }, ball: "LW",
+        reds: [[1, 3], [4, 1], [5, 2], [6, 2], [5, 3], [4, 4], [7, 4], [2, 5], [4, 0]], turns: 5,
+        goal: { t: "score" }, bonus: { t: "run", text: "Pass to someone who has just made a run" },
+        names: { "": { LCM: "CM", RCM: "CM" }, "3-3-2": { LW: "LM", RW: "RM", RCM: "CM", LCM: "ST" } },
+        example: [{ run: ["LCM", 3, 2], t: "pass", who: "LCM" }, { t: "shoot" }] }
     ]
   };
 
@@ -145,6 +190,15 @@ var NextMove = (function () {
   function passes(g) { return g.over ? [] : Object.keys(g.us).filter(function (k) { return k !== g.ball && king(g.us[k], g.us[g.ball]) <= g.board.pass; }); }
   function canShoot(g) { return !g.over && g.sit.goal.t === "score" && canScoreFrom(g.board, g.us[g.ball]); }
 
+  /** The row a player can't be past, ahead of the ball, when it's passed: the second-last red's, or the ball's, or halfway. */
+  function offsideRow(g) {
+    if (!g.board.offside) return -1;
+    var line = g.reds.map(function (r) { return r[1]; }).sort(function (a, b) { return a - b; })[1];
+    return Math.min(line, g.us[g.ball][1], g.board.rows / 2);
+  }
+  /** Whether a pass to this player would be offside: a run made this turn is timed with it, so counts from where it began. */
+  function isOffside(g, k) { return (g.ran && g.ran.who === k ? g.ran.from : g.us[k])[1] < offsideRow(g); }
+
   /** The red who'd cut out a ball from a to b, or -1. */
   function inTheWay(reds, a, b) { return reds.findIndex(function (r) { return fromLine(r, a, b) < 0.45; }); }
   /** The red right next to a square, who'd win the ball there, or -1. */
@@ -168,10 +222,11 @@ var NextMove = (function () {
       var us = Object.assign({}, g.us); us[g.ball] = m.to;
       return copy(g, { us: us, drew: g.ball });
     }
+    if (isOffside(g, m.who)) return copy(g, { over: "offside", to: m.who });
     by = inTheWay(g.reds, from, g.us[m.who]);
     if (by >= 0) return copy(g, { over: "cut", by: by, to: m.who });
     var ran = g.ran && g.ran.who === m.who ? g.ran : g.lastRan && g.lastRan.who === m.who ? g.lastRan : null;
-    return copy(g, { ball: m.who, passes: g.passes.concat([{ from: g.ball, to: m.who, start: from, end: g.us[m.who], ran: !!ran, began: ran ? ran.from : g.us[m.who], drew: g.drew === g.ball }]) });
+    return copy(g, { ball: m.who, passes: g.passes.concat([{ from: g.ball, to: m.who, start: from, end: g.us[m.who], ran: !!ran, began: ran ? ran.from : g.us[m.who], drew: g.drew === g.ball, behind: !!g.ran && g.ran.who === m.who && g.us[m.who][1] < offsideRow(g) }]) });
   }
 
   /** The reds' turn, and the end of ours. `moved` says which of them moved. */
@@ -206,7 +261,7 @@ var NextMove = (function () {
   function danger(g) {
     var from = g.us[g.ball], sum = 0;
     Object.keys(g.us).forEach(function (k) {
-      if (k === g.ball || k === "GK") return;
+      if (k === g.ball || k === "GK" || isOffside(g, k)) return;
       var sq = g.us[k];
       if (king(from, sq) <= g.board.pass && inTheWay(g.reds, from, sq) < 0 && nextTo(g.reds, sq) < 0) sum += Math.pow(g.board.rows - sq[1], 1.5) * (inTarget(g.sit, g.board, sq) || (g.sit.goal.t === "score" && canScoreFrom(g.board, sq)) ? 2 : 1);
     });
@@ -225,6 +280,7 @@ var NextMove = (function () {
       if (t === "run") return p.ran;
       if (t === "back") return back(p);
       if (t === "draw") return p.drew;
+      if (t === "behind") return p.behind;
       if (t === "overlap") return p.ran && p.began[1] > p.start[1] && p.end[1] < p.start[1];
       if (t === "return") return p.ran && list.slice(0, i).some(function (q) { return q.from === p.to; });
       if (t === "backrun") return p.ran && list.slice(0, i).some(back);
@@ -233,9 +289,9 @@ var NextMove = (function () {
   }
 
   /** What our player is called in this formation. */
-  function nameOf(sit, key, shape) { return (sit.names && sit.names[shape] && sit.names[shape][key]) || key; }
+  function nameOf(sit, key, shape) { return ((sit.names[shape] || sit.names[""] || {})[key]) || key; }
   function words(sit, text, shape) { return text.replace(/\{(\w+)\}/g, function (_, k) { return nameOf(sit, k, shape); }); }
 
   return { BOARDS: BOARDS, SITUATIONS: SITUATIONS, start: start, runs: runs, dribbles: dribbles, passes: passes, canShoot: canShoot, run: run, ballMove: ballMove, redTurn: redTurn,
-    score: score, nextTo: nextTo, inTheWay: inTheWay, inTarget: inTarget, canScoreFrom: canScoreFrom, middle: middle, nameOf: nameOf, words: words };
+    score: score, nextTo: nextTo, inTheWay: inTheWay, inTarget: inTarget, canScoreFrom: canScoreFrom, offsideRow: offsideRow, isOffside: isOffside, middle: middle, nameOf: nameOf, words: words };
 })();
