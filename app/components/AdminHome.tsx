@@ -14,6 +14,8 @@ import { useClub } from "./ClubProvider";
 import { AlertsPrompt, useJoinRequests } from "./JoinAlerts";
 import type { Feature } from "@/lib/clubSettings";
 import { Icon } from "./Icons";
+
+type JoinStatus = "none" | "pending" | "approved" | "declined";
 import { TILE_COLOURS } from "@/lib/tileColours";
 
 // Each tool's app-style icon: its tile colour and a line drawing — looks only;
@@ -199,7 +201,7 @@ export default function AdminHome({
   }, []);
 
   // signed in with an account: who as, and whether they're a coach here
-  const [account, setAccount] = useState<{ email: string; canCoach: boolean; platformAdmin?: string | null } | null>(null);
+  const [account, setAccount] = useState<{ email: string; canCoach: boolean; status: JoinStatus; platformAdmin?: string | null } | null>(null);
   // the club has switched its shared password off: accounts only
   const [passwordOff, setPasswordOff] = useState(false);
 
@@ -219,7 +221,7 @@ export default function AdminHome({
       .then((r) => r.json())
       .then(async (me) => {
         if (me?.passwordSignIn === false) setPasswordOff(true);
-        if (me?.user) setAccount({ email: me.user.email, canCoach: !!me.canCoach, platformAdmin: me.platformAdmin ?? null });
+        if (me?.user) setAccount({ email: me.user.email, canCoach: !!me.canCoach, status: me.person?.status ?? "none", platformAdmin: me.platformAdmin ?? null });
         // an account that can coach, or the coach password given earlier in this session
         const k = me?.canCoach ? SESSION_KEY : await accountKey();
         if (k) {
@@ -246,11 +248,32 @@ export default function AdminHome({
           <div className="rounded-3xl bg-white p-6 shadow-sm dark:bg-[#1c1c1e]">
             <NoTabBar />
             <p className="mb-4 flex items-center justify-center gap-1.5 text-sm font-semibold text-gray-500 dark:text-gray-400"><Icon name="lock" /> Coaches only</p>
-            {account && !account.canCoach && (
+            {/* signed in, not a coach here: what's next depends on whether they've asked to join */}
+            {account && !account.canCoach && account.status === "approved" && (
               <p className="mb-4 rounded-xl bg-amber-50 px-3 py-2 text-center text-xs text-amber-800 dark:bg-amber-400/10 dark:text-amber-300">
                 You&apos;re signed in as {account.email}, but you&apos;re not a coach at this club. A club admin can
                 give you the Coach role in Members.
               </p>
+            )}
+            {account && !account.canCoach && account.status === "pending" && (
+              <p className="mb-4 rounded-xl bg-amber-50 px-3 py-2 text-center text-xs text-amber-800 dark:bg-amber-400/10 dark:text-amber-300">
+                Your request to join {CLUB.name} is with the club&apos;s admins. Once they approve you as a coach,
+                Coach Admin opens here.
+              </p>
+            )}
+            {account && !account.canCoach && (account.status === "none" || account.status === "declined") && (
+              <>
+                <p className="mb-3 text-center text-sm text-gray-600 dark:text-gray-300">
+                  You&apos;re signed in as {account.email}, but you haven&apos;t joined {CLUB.name} yet. Ask to join
+                  as a coach, and a club admin will approve you.
+                </p>
+                <Link
+                  href="/join?as=coach"
+                  className="mb-4 block w-full rounded-xl bg-green-600 py-3 text-center font-bold text-white hover:bg-green-700"
+                >
+                  Request to Join as a Coach
+                </Link>
+              </>
             )}
             {!account && (
               <>
