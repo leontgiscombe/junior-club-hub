@@ -11,10 +11,12 @@
    cover. So a red who has just arrived can always be seen, and there's a turn
    to get away. Nothing is random: the same moves always end the same way.
 
-   9v9 has offside, judged from where the player was when our turn began: a run
-   and the pass to it happen together, so a run timed with the pass is onside. */
+   9v9 and 11v11 have offside, judged from where the player was when our turn
+   began: a run and the pass to it happen together, so a run timed with the pass
+   is onside. */
 var NextMove = (function () {
-  var BOARDS = { "5v5": { cols: 5, rows: 8, pass: 3 }, "7v7": { cols: 7, rows: 9, pass: 4 }, "9v9": { cols: 9, rows: 10, pass: 4, offside: true } };
+  var BOARDS = { "5v5": { cols: 5, rows: 8, pass: 3 }, "7v7": { cols: 7, rows: 9, pass: 4 }, "9v9": { cols: 9, rows: 10, pass: 4, offside: true },
+    "11v11": { cols: 9, rows: 10, pass: 4, offside: true } };
   var RUN = 2;
 
   /* ── The situations ──
@@ -150,6 +152,48 @@ var NextMove = (function () {
         goal: { t: "score" }, bonus: { t: "run", text: "Pass to someone who has just made a run" },
         names: { "": { LCM: "CM", RCM: "CM" }, "3-3-2": { LW: "LM", RW: "RM", RCM: "CM", LCM: "ST" } },
         example: [{ run: ["LCM", 3, 2], t: "pass", who: "LCM" }, { t: "shoot" }] }
+    ],
+    "11v11": [
+      { id: "1", title: "Drop In", brief: "Two reds are pressing your centre backs. Get the ball over the halfway line.",
+        hint: "{DM} can drop in to help. Who do the reds leave when they follow?",
+        why: "A midfielder dropping in gives you an extra player at the back, so two pressing reds can’t cover everyone.",
+        us: { GK: [4, 9], LB: [1, 6], LCB: [3, 8], RCB: [5, 8], RB: [7, 6], DM: [3, 7], LCM: [2, 5], RCM: [6, 5], LW: [0, 3], ST: [4, 3], RW: [8, 3] }, ball: "LCB",
+        reds: [[3, 6], [5, 6], [1, 4], [3, 4], [5, 4], [7, 4], [1, 2], [3, 2], [5, 2], [7, 2], [4, 0]], turns: 6,
+        goal: { t: "row", row: 4 }, bonus: { t: "run", text: "Pass to someone who has just made a run" },
+        names: { "": { LCB: "CB", RCB: "CB", LCM: "CM", RCM: "CM" }, "4-4-2": { LCB: "CB", RCB: "CB", LW: "LM", RW: "RM", DM: "CM", LCM: "CM", RCM: "ST" } },
+        example: [{ run: ["DM", 1, 7], t: "pass", who: "DM" }, { run: ["LB", 0, 4], t: "pass", who: "LB" }] },
+      { id: "2", title: "Find the Third Man", brief: "{DM} has the ball and the way forward is blocked. Get it into the yellow squares.",
+        hint: "Pass to one player, then look for a different one running on to the next pass.",
+        why: "The reds watch the ball and the player who gets it. The third player, already running, is the one they miss.",
+        us: { GK: [4, 9], LB: [1, 6], LCB: [3, 8], RCB: [5, 8], RB: [7, 6], DM: [4, 6], LCM: [2, 5], RCM: [6, 5], LW: [0, 4], ST: [4, 5], RW: [8, 4] }, ball: "DM",
+        reds: [[4, 4], [5, 7], [1, 3], [3, 4], [5, 4], [7, 4], [1, 2], [3, 2], [5, 2], [7, 2], [4, 0]], turns: 6,
+        goal: { t: "row", row: 3 }, bonus: { t: "third", text: "One passes, one lays it off, a third runs on to it" },
+        names: { "": { LCB: "CB", RCB: "CB", LCM: "CM", RCM: "CM" }, "4-4-2": { LCB: "CB", RCB: "CB", LW: "LM", RW: "RM", DM: "CM", LCM: "CM", RCM: "ST" } },
+        example: [{ t: "pass", who: "RCM" }, { run: ["LCM", 4, 3], t: "pass", who: "LCM" }] },
+      { id: "3", title: "Beat the High Line", brief: "Their back four has pushed right up. Get in behind it, into the yellow squares.",
+        hint: "Get the ball to someone facing forward first. Then run and pass in the same turn.",
+        why: "A high line leaves space behind it. Go as the pass is played, not before, and you’re onside.",
+        us: { GK: [4, 9], LB: [0, 6], LCB: [3, 8], RCB: [4, 8], RB: [7, 6], DM: [4, 6], LCM: [3, 4], RCM: [6, 5], LW: [0, 4], ST: [4, 4], RW: [8, 4] }, ball: "RCB",
+        reds: [[1, 3], [3, 3], [5, 3], [7, 3], [2, 5], [4, 5], [5, 5], [7, 5], [3, 6], [6, 7], [4, 0]], turns: 6,
+        goal: { t: "row", row: 2 }, bonus: { t: "behind", text: "Pass as the runner goes in behind" },
+        names: { "": { LCB: "CB", RCB: "CB", LCM: "CM", RCM: "CM" }, "4-4-2": { LCB: "CB", RCB: "CB", LW: "LM", RW: "RM", DM: "CM", RCM: "CM", LCM: "ST" } },
+        example: [{ t: "pass", who: "LB" }, { run: ["LW", 1, 2], t: "pass", who: "LW" }] },
+      { id: "4", title: "Free the Winger", brief: "Everyone’s over on the left. Get the ball to the right and into the yellow squares.",
+        hint: "Go back to go across. {RW} is on the far side with room to run.",
+        why: "Keep the ball on one side to pull the reds over, then switch it fast. Your winger gets a lot of grass to run into.",
+        us: { GK: [4, 9], LB: [1, 6], LCB: [3, 8], RCB: [5, 8], RB: [7, 7], DM: [4, 7], LCM: [2, 5], RCM: [5, 6], LW: [0, 4], ST: [3, 3], RW: [8, 5] }, ball: "LW",
+        reds: [[1, 1], [1, 3], [0, 6], [4, 6], [3, 4], [4, 4], [5, 4], [3, 2], [4, 3], [6, 2], [4, 0]], turns: 6,
+        goal: { t: "row", row: 3, side: "right" }, bonus: { t: "back", text: "Use a pass backwards to get there" },
+        names: { "": { LCB: "CB", RCB: "CB", LCM: "CM", RCM: "CM" }, "4-4-2": { LCB: "CB", RCB: "CB", LW: "LM", RW: "RM", DM: "CM", RCM: "CM", LCM: "ST" } },
+        example: [{ t: "dribble", to: [1, 5] }, { run: ["RW", 8, 4], t: "pass", who: "RCB" }, { t: "pass", who: "RW" }, { t: "dribble", to: [8, 3] }] },
+      { id: "5", title: "One-Two at the Box", brief: "{RCM} has the ball outside a packed box. Score a goal!",
+        hint: "Pass, then run past the red in front of you and get it back.",
+        why: "A red can watch the ball or watch you, not both. Pass and go before they turn round.",
+        us: { GK: [4, 9], LB: [1, 5], LCB: [3, 7], RCB: [5, 7], RB: [7, 5], DM: [5, 5], LCM: [3, 4], RCM: [4, 3], LW: [1, 2], ST: [5, 4], RW: [7, 2] }, ball: "RCM",
+        reds: [[1, 0], [4, 1], [5, 1], [6, 1], [2, 3], [5, 2], [6, 3], [8, 4], [3, 5], [4, 7], [4, 0]], turns: 6,
+        goal: { t: "score" }, bonus: { t: "return", text: "Pass, run, and get it back" },
+        names: { "": { LCB: "CB", RCB: "CB", LCM: "CM", RCM: "CM" }, "4-4-2": { LCB: "CB", RCB: "CB", LW: "LM", RW: "RM", DM: "CM", RCM: "CM", LCM: "ST" } },
+        example: [{ t: "pass", who: "ST" }, { run: ["RCM", 3, 2], t: "pass", who: "RCM" }, { t: "shoot" }] }
     ]
   };
 
@@ -282,6 +326,7 @@ var NextMove = (function () {
       if (t === "draw") return p.drew;
       if (t === "behind") return p.behind;
       if (t === "overlap") return p.ran && p.began[1] > p.start[1] && p.end[1] < p.start[1];
+      if (t === "third") return p.ran && i > 0 && list[i - 1].from !== p.to;
       if (t === "return") return p.ran && list.slice(0, i).some(function (q) { return q.from === p.to; });
       if (t === "backrun") return p.ran && list.slice(0, i).some(back);
       return false;
