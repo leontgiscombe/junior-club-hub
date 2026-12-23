@@ -20,9 +20,9 @@ export async function generateMetadata() {
   return { title: `Join ${club.name}`, robots: { index: false } };
 }
 
-export default async function JoinPage({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
+export default async function JoinPage({ searchParams }: { searchParams: Promise<{ code?: string; as?: string }> }) {
   const tenant = await requireTenant();
-  const [club, access, member, me, { code: linkCode }, jar] = await Promise.all([
+  const [club, access, member, me, { code: linkCode, as }, jar] = await Promise.all([
     getClub(),
     getAccess(tenant),
     (async () => readMember(tenant, (await cookies()).get(MEMBER_COOKIE)?.value ?? ""))(),
@@ -60,6 +60,8 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
                 : ""
           }
           account={me ? { email: me.user.email, name: me.user.name } : null}
+          // from Coach Admin's "Request to Join as a Coach": Coach or volunteer already chosen
+          initialRelation={as === "coach" ? "coach" : ""}
         />
         {!access.private && (
           <Link href="/" className="mt-4 block text-center text-sm font-semibold text-gray-500 hover:text-green-700 dark:text-gray-400">

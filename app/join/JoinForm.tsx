@@ -21,10 +21,12 @@ export default function JoinForm({
   initialStatus,
   initialCode,
   account,
+  initialRelation = "",
 }: {
   initialStatus: Status;
   initialCode: string;
   account: { email: string; name: string } | null;
+  initialRelation?: Relation | "";
 }) {
   const [status, setStatus] = useState<Status>(initialStatus);
   const [code, setCode] = useState(initialCode);
@@ -32,7 +34,7 @@ export default function JoinForm({
   const [name, setName] = useState(account?.name ?? "");
   const [phone, setPhone] = useState("");
   const [note, setNote] = useState("");
-  const [relation, setRelation] = useState<Relation | "">("");
+  const [relation, setRelation] = useState<Relation | "">(initialRelation);
   const [team, setTeam] = useState("");
   const [children, setChildren] = useState<ChildDraft[]>([{ name: "", team: "" }]);
   // a coach, volunteer or anyone else who's also a parent here
