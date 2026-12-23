@@ -36,6 +36,7 @@
     document.documentElement.classList.remove("nm-playing");
     $("nm-title").textContent = "Next Move";
     $("nm-offside").hidden = !G.BOARDS[HUB_FMT].offside;
+    $("nm-retreat").hidden = !list().some(function (s) { return s.goalKick; });
     var box = $("nm-items"); box.innerHTML = "";
     list().forEach(function (s, i) {
       var b = document.createElement("button");
@@ -115,15 +116,22 @@
   }
   function wait(ms, then) { var id = turnId; setTimeout(function () { if (id === turnId) then(); }, quick ? 1 : ms); }
 
+  function orangeLine(y) {   // on the grass, under the players
+    var line = el("line", { "class": "nm-line", x1: 0, y1: y, x2: game.board.cols * SQ, y2: y, stroke: "#ff9100", "stroke-width": 3.5, "stroke-dasharray": "10 6" }, svg);
+    svg.insertBefore(line, svg.querySelector("g[transform]"));
+  }
+
   /* ── Our turn ── */
   /** The board, waiting for a tap. */
   function ready(byKey) {
     busy = false;
     $("nm-result").hidden = true; $("nm-controls").hidden = false;
     draw(viewOf(game));
-    if (game.board.offside) {   // as it was when the turn began
-      var y = G.offsideRow(game) * SQ;
-      el("line", { "class": "nm-line", x1: 0, y1: y, x2: game.board.cols * SQ, y2: y, stroke: "#ff9100", "stroke-width": 3.5, "stroke-dasharray": "10 6" }, svg);
+    var kick = sit.goalKick && game.turn === 1;   // the reds are held behind the retreat line until it's passed
+    if (game.board.offside) orangeLine(G.offsideRow(game) * SQ);   // as it was when the turn began
+    if (kick) {
+      orangeLine(game.board.rows / 2 * SQ);
+      tx("RETREAT LINE", { x: 5, y: game.board.rows / 2 * SQ + 13, fill: "#fff", "font-size": 10, "font-family": "system-ui,sans-serif", "font-weight": 800 }, svg);
     }
     var at = game.us[game.ball], pressed = G.nextTo(game.reds, at) >= 0, p = mid(at);
     // who has the ball, in red if it's about to be won off them
@@ -147,6 +155,7 @@
       : pressed ? "Watch out! A red is next to the ball. Move it now."
       : G.canShoot(game) ? "You’re in a shooting square!"
       : game.ran ? "Now move the ball: tap a teammate to pass."
+      : kick ? "The reds must stay behind the orange line until you pass. Tap a teammate."
       : "Tap a teammate to pass, or pick another move.";
     if (byKey) { var first = svg.querySelector(".nm-tap"); if (first) first.focus(); }
   }
