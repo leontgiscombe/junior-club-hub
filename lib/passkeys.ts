@@ -57,6 +57,23 @@ export function relyingParty(req: Req): { rpID: string; origin: string } {
   return { rpID, origin };
 }
 
+/**
+ * Inside the Android app, Android answers a passkey prompt for the app, not the
+ * website: the browser's response then names the app ("android:apk-key-hash:"
+ * and the SHA-256 of a key it's signed with, base64url) as its origin. Those of
+ * the keys in ANDROID_CERT_SHA256 (app/api/assetlinks) count as this site too.
+ */
+export function androidOrigins(): string[] {
+  return (process.env.ANDROID_CERT_SHA256 ?? "")
+    .split(",")
+    .map((raw) => raw.replace(/[\s:]/g, ""))
+    .filter((hex) => /^[0-9a-f]{64}$/i.test(hex))
+    .map((hex) => `android:apk-key-hash:${Buffer.from(hex, "hex").toString("base64url")}`);
+}
+
+/** The origins a passkey response may come from: this address, or the Android app. */
+const expectedOrigins = (origin: string): string[] => [origin, ...androidOrigins()];
+
 export async function listPasskeys(userId: string): Promise<Passkey[]> {
   const flat = (await kvCall<string[] | null>(["HGETALL", passkeysKey(userId)])) ?? [];
   const out: Passkey[] = [];
@@ -124,7 +141,7 @@ export async function finishRegistration(req: Req, user: User, response: Registr
   const verification = await verifyRegistrationResponse({
     response,
     expectedChallenge: (c) => spendChallenge(c, `add:${user.id}`),
-    expectedOrigin: origin,
+    expectedOrigin: expectedOrigins(origin),
     expectedRPID: rpID,
     requireUserVerification: true,
   }).catch(() => null);
@@ -164,7 +181,7 @@ export async function finishSignIn(req: Req, response: AuthenticationResponseJSO
   const verification = await verifyAuthenticationResponse({
     response,
     expectedChallenge: (c) => spendChallenge(c, "signin"),
-    expectedOrigin: origin,
+    expectedOrigin: expectedOrigins(origin),
     expectedRPID: rpID,
     credential: { id: key.id, publicKey: isoBase64URL.toBuffer(key.publicKey), counter: key.counter, transports: key.transports },
     requireUserVerification: true,
