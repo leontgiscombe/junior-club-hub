@@ -2359,6 +2359,8 @@
   // different for each club and team; that secret locks a copy of the data key.
   function b64u(bytes){ return b64(new Uint8Array(bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
   function unb64u(s){ s = s.replace(/-/g,'+').replace(/_/g,'/'); while(s.length % 4) s += '='; return ub64(s); }
+  // what opens a passkey here: Face ID on an iPhone, the fingerprint on Android
+  const BIO = /Android/i.test(navigator.userAgent) ? 'your fingerprint' : 'Face ID';
   const canPasskey = ()=> !!(window.PublicKeyCredential && navigator.credentials);
   /** Ask one of `credIds` (base64url) for its secret for `team`: { credId, key }. */
   async function passkeySecret(rpId, credIds, team){
@@ -2444,8 +2446,8 @@
     if(!setupShown) showUnlockHead();
     $("#account-teams").innerHTML = rows.map(r=>{
       const name = esc(teamName(r.id));
-      if(r.ready) return '<button class="btn btn-primary" data-escrow-team="'+esc(r.id)+'" data-face="'+(r.faceId?'1':'')+'" style="width:100%;margin-bottom:8px">Open '+name+(r.faceId && canPasskey() ? ' with Face ID' : '')+'</button>';
-      return '<p class="muted" style="font-size:13px;margin:0 0 8px"><strong>'+name+'</strong>: type its password below just once — from then on your account opens it'+(faceId ? ' with Face ID' : '')+', with no password, on any device.</p>';
+      if(r.ready) return '<button class="btn btn-primary" data-escrow-team="'+esc(r.id)+'" data-face="'+(r.faceId?'1':'')+'" style="width:100%;margin-bottom:8px">Open '+name+(r.faceId && canPasskey() ? ' with '+BIO : '')+'</button>';
+      return '<p class="muted" style="font-size:13px;margin:0 0 8px"><strong>'+name+'</strong>: type its password below just once — from then on your account opens it'+(faceId ? ' with '+BIO : '')+', with no password, on any device.</p>';
     }).join('') + notYet.map(id=> '<p class="muted" style="font-size:13px;margin:0 0 8px;text-align:center"><strong>'+esc(teamName(id))+'</strong> isn&rsquo;t set up yet: tap its <strong>Set Up</strong> below. After that it opens here with no password.</p>').join('') + (!faceId && canPasskey() && rows.length ? '<p class="muted" style="font-size:12px;margin:4px 0 0;text-align:center">Tip: <a href="/account#security" style="color:var(--green);font-weight:700">add a passkey</a> to your account, and your teams open with Face ID or a fingerprint.</p>' : '');
   }
   // Face ID (or a fingerprint) with the account's passkey, as the server's signin check wants it
@@ -2548,8 +2550,8 @@
     if(!shared.length && faceId === null) return;
     const parts = [];
     if(shared.length) parts.push('<div class="hint" style="background:var(--red-bg);color:var(--red)">This password opens <strong>' + esc([currentTeam, ...shared].map(teamName).join(' and ')) + '</strong>. Give each team its own password (Settings → Security &amp; Sync → Change Team Password), so each opens only its own.</div>');
-    if(faceId === true) parts.push('<p style="margin:0 0 6px"><strong>No password next time</strong></p><p class="muted" style="font-size:14px;margin:0">' + (currentTeam === treasurerOf ? 'You’re ' + esc(whose(teamName(currentTeam))) + ' treasurer, so from now on it' : 'From now on ' + esc(teamName(currentTeam))) + ' opens with Face ID on any of your devices.</p>');
-    else if(faceId === false) parts.push('<p style="margin:0 0 6px"><strong>No password next time</strong></p><p class="muted" style="font-size:14px;margin:0">From now on your account opens ' + esc(teamName(currentTeam)) + ' without its password. For Face ID, <a href="/account#security" style="color:var(--green);font-weight:700">add a passkey</a> in Your Account → Sign-In &amp; Security.</p>');
+    if(faceId === true) parts.push('<p style="margin:0 0 6px"><strong>No password next time</strong></p><p class="muted" style="font-size:14px;margin:0">' + (currentTeam === treasurerOf ? 'You’re ' + esc(whose(teamName(currentTeam))) + ' treasurer, so from now on it' : 'From now on ' + esc(teamName(currentTeam))) + ' opens with '+BIO+' on any of your devices.</p>');
+    else if(faceId === false) parts.push('<p style="margin:0 0 6px"><strong>No password next time</strong></p><p class="muted" style="font-size:14px;margin:0">From now on your account opens ' + esc(teamName(currentTeam)) + ' without its password. For '+BIO+', <a href="/account#security" style="color:var(--green);font-weight:700">add a passkey</a> in Your Account → Sign-In &amp; Security.</p>');
     openModal(faceId !== null ? 'All Set' : 'One Password, Two Teams', parts.join(''), [{ label:'OK', cls:'btn-primary', act: closeModal }], true);
   }
   /** After unlocking with the team password: this device opens the team with the account from now on. */
