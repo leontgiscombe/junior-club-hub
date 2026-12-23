@@ -16,7 +16,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var quick = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  function list() { return G.SITUATIONS[HUB_FMT] || null; }
+  function list() { var all = G.situations(HUB_FMT, HUB_SHAPE); return all.length ? all : null; }
   function shape() { return typeof HUB_SHAPE === "string" ? HUB_SHAPE : ""; }
   function name(k) { return G.nameOf(sit, k, shape()); }
   function bestOf(s) { var b = getPB("move" + s.id); return b ? Math.min(3, b.score) : 0; }
@@ -235,7 +235,7 @@
       if (r.stars > bestOf(sit)) setPB("move" + sit.id, r.stars, 3);
       if (r.won && window.hubHaptic) window.hubHaptic();
     }
-    var why = LOST[game.over], next = list()[list().indexOf(sit) + 1];
+    var why = LOST[game.over], next = list()[+sit.id];   // ids count from 1
     var title = demo ? "That’s one way" : game.over === "goal" ? "Goal!" : r.won ? "You did it!" : why[0];
     var tick = function (ok, t) { return '<li class="' + (ok ? "ok" : "") + '"><i aria-hidden="true">' + (ok ? "★" : "☆") + "</i>" + t + '<span class="nm-sr">' + (ok ? ": done" : ": not yet") + "</span></li>"; };
     $("nm-result").innerHTML = "<h2>" + title + "</h2><p>" + G.words(sit, r.won ? sit.why : why[1], shape()) + "</p>" +
