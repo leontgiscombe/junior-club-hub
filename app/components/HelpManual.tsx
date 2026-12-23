@@ -293,7 +293,8 @@ export default function HelpManual() {
           <H3>Player Training Hub, for the Players</H3>
           <p>
             <B>Training</B> on the tab bar opens the players&apos; own app: a tactical guide with pitch
-            diagrams, a three-level quiz, weekly skill challenges and position guides. You can also set
+            diagrams, a three-level quiz, weekly skill challenges and position guides. 5v5 and 7v7 teams also
+            have <B>Next Move</B>, a game on squares like chess: the player makes a run and a pass, then the other team moves. You can also set
             up your child&apos;s own phone or tablet for it, which then opens only the Training Hub. If
             the coaches use a training plan, the <B>Up Next</B> tab shows what the next session is on.
           </p>
@@ -308,7 +309,7 @@ export default function HelpManual() {
         <Section id="player-devices" title="Players' Own Devices">
           <p>
             A player can have the <B>Training Hub</B> on their own phone or tablet, with no email or account. The device opens
-            only the Training Hub, as them, and keeps their quiz scores and challenges.
+            only the Training Hub, as them, and keeps their quiz scores, stars and challenges.
           </p>
           <H3>Setting Up a Device</H3>
           <Steps>

@@ -149,7 +149,8 @@ export const playerCookie = (secure: boolean) => ({
 
 /**
  * A player's Training Hub progress, kept with them rather than on one device:
- * this week's ticked challenges and their quiz bests, by format and level.
+ * this week's ticked challenges, and their quiz bests (by format and level) and
+ * Next Move stars (by format and situation).
  */
 export type PlayerProgress = {
   week: number;
@@ -175,7 +176,7 @@ export function cleanProgress(input: unknown): PlayerProgress | null {
   }
   const bests: PlayerProgress["bests"] = {};
   if (r.bests && typeof r.bests === "object") {
-    for (const [k, v] of Object.entries(r.bests as Record<string, unknown>).slice(0, 20)) {
+    for (const [k, v] of Object.entries(r.bests as Record<string, unknown>).slice(0, 60)) {
       const b = v as Record<string, unknown> | null;
       if (!/^[\w-]{1,40}$/.test(k) || !b) continue;
       const score = Number(b.score), total = Number(b.total);

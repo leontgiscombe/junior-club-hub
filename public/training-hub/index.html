@@ -367,6 +367,67 @@ html.dark .quiz-topbar,html.dark .guide-topbar,html.dark .skills-topbar,html.dar
 html.dark .quiz-topbar-title,html.dark .guide-topbar-title,html.dark .skills-topbar-title,html.dark .pos-learn-topbar-title,html.dark .section-header,html.dark .skills-cat-title{color:#f5f5f7}
 html.dark .quiz-topbar .back-btn,html.dark .guide-topbar .back-btn,html.dark .skills-topbar .back-btn,html.dark .pos-learn-topbar .back-btn{background:#1c1c1e;color:#f5f5f7;box-shadow:0 0 0 1px rgba(255,255,255,.1)}
 html.dark .guide-footer{color:#9ca3af}
+/* Next Move (next-move.js) */
+#app-move{display:none;min-height:100vh;background:#f2f2f7;color:#111827}
+#app-move [hidden],.home-body .app-btn[hidden],.prog-row[hidden]{display:none}
+.nm-body{max-width:520px;margin:0 auto;padding:6px 16px calc(120px + env(safe-area-inset-bottom))}
+/* the board needs the room, so the tab bar goes while it's being played */
+html.nm-playing #hub-tabbar{display:none}
+#nm-game{padding-top:0;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.nm-hint,.nm-result{scroll-margin-bottom:calc(16px + env(safe-area-inset-bottom))}
+.nm-intro{font-size:14px;line-height:1.45;color:#4b5563;margin:4px 4px 14px}
+.nm-item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:0;border-radius:18px;padding:14px;margin-bottom:10px;font:inherit;color:inherit;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.nm-num{flex-shrink:0;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#15803d;color:#fff;font-weight:800}
+.nm-item-text{flex:1;min-width:0}
+.nm-item-text b{display:block;font-size:16px}
+.nm-item-text small{display:block;font-size:13px;line-height:1.35;color:#6b7280;margin-top:2px}
+.nm-stars{flex-shrink:0;white-space:nowrap;font-size:18px}
+.nm-stars i{font-style:normal;color:#d1d5db}
+.nm-stars i.on{color:#f59e0b}
+.nm-brief{font-size:16px;font-weight:700;line-height:1.35;margin:2px 4px 10px;text-align:center}
+#nm-pitch{display:block;margin:0 auto;width:100%;border-radius:10px;background:#1b5e20;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.nm-tap{cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
+.nm-tap:focus-visible{stroke:#ffeb3b;stroke-width:4}
+.nm-danger{animation:nmdanger .8s ease-in-out infinite alternate}
+@keyframes nmdanger{to{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.nm-danger{animation:none}}
+.nm-tip{font-size:14px;line-height:1.35;text-align:center;color:#4b5563;margin:10px 0;min-height:38px}
+.nm-tip b{color:#15803d}
+.nm-rules{list-style:none;margin:0 4px 16px;padding:0;font-size:13px;line-height:1.45;color:#4b5563}
+.nm-rules li{margin-bottom:4px}
+.nm-move[aria-pressed="true"]{background:#15803d;color:#fff}
+.nm-small{margin-top:8px}
+.nm-small .nm-btn{min-height:44px;font-size:14px;background:none;box-shadow:none;color:#15803d}
+.nm-moves{margin:16px 4px 0;padding-left:24px;font-size:14px;line-height:1.6}
+.nm-moves li.red{counter-increment:list-item 0;list-style:none;margin-left:0;color:#b91c1c}
+.nm-moves:empty{display:none}
+.nm-row{display:flex;gap:8px;flex-wrap:wrap}
+.nm-btn{flex:1 1 auto;min-height:46px;padding:8px 12px;border:0;border-radius:12px;background:#fff;color:#111827;font:inherit;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.nm-btn.main{background:#15803d;color:#fff}
+.nm-btn:disabled{opacity:.4;cursor:default}
+.nm-hint{margin-top:12px;padding:12px 14px;border-radius:14px;background:#fef3c7;color:#78350f;font-size:14px;line-height:1.45}
+.nm-result{margin-top:12px;padding:16px;border-radius:18px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.nm-result h2{font-size:22px;font-weight:800}
+.nm-result p{font-size:15px;line-height:1.45;color:#374151;margin-top:4px}
+.nm-result ul{list-style:none;padding:0;margin:12px 0 14px}
+.nm-result p + .nm-row{margin-top:14px}
+.nm-result li{display:flex;align-items:center;position:relative;font-size:14px;font-weight:600;color:#6b7280;padding:3px 0}
+.nm-result li i{font-style:normal;font-size:19px;margin-right:8px;color:#9ca3af}
+.nm-result li.ok{color:#111827}
+.nm-result li.ok i{color:#f59e0b}
+.nm-result .nm-btn:not(.main){background:#f3f4f6;box-shadow:none}
+.nm-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+html.dark #app-move{background:#000;color:#f5f5f7}
+html.dark :is(.nm-item,.nm-result){background:#1c1c1e;box-shadow:none}
+html.dark :is(.nm-intro,.nm-rules,.nm-tip,.nm-item-text small){color:#9ca3af}
+html.dark .nm-btn:not(.main,[aria-pressed="true"]){background:#2c2c2e;color:#f5f5f7;box-shadow:none}
+html.dark .nm-small .nm-btn{background:none!important;color:#4ade80!important}
+html.dark .nm-tip b{color:#4ade80}
+html.dark .nm-moves li.red{color:#f87171}
+html.dark .nm-result p{color:#d1d5db}
+html.dark .nm-result li.ok{color:#f5f5f7}
+html.dark .nm-stars i:not(.on){color:#48484a}
+html.dark .nm-hint{background:#3a2c0a;color:#fde68a}
 /* the hub's own search: just what's in the Training Hub */
 .hs-sheet{position:fixed;inset:0;z-index:1000;background:#f2f2f7;display:none;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 16px 0}
 .hs-sheet.open{display:flex}
@@ -547,6 +608,7 @@ html[data-wallpaper] .home-body .tod-label{color:#fbbf24}
       <div class="prog-row"><span>&#x1F3AF; Skill challenges this week</span><b id="home-skills-count">0/0</b></div>
       <div class="prog-bar"><span id="home-skills-bar" style="width:0%"></span></div>
       <div class="prog-note" id="home-skills-note">Tick off challenges as you do them &mdash; they reset every Monday.</div>
+      <div class="prog-row" id="home-moves" style="margin-top:14px" hidden><span>&#x2B50; Next Move stars</span><b id="home-moves-count">0/15</b></div>
       <div class="pb-title">&#x1F9E0; Quiz Personal Bests</div>
       <div class="pb-row">
         <div class="pb-pill beg"><span class="pb-lv">Beginner</span><span class="pb-sc" id="home-pb-beginner">&ndash;</span></div>
@@ -577,6 +639,10 @@ html[data-wallpaper] .home-body .tod-label{color:#fbbf24}
     <div id="hub-practice" role="tabpanel" aria-labelledby="hub-tab-practice" hidden>
     <h2 class="hub-view-title">Test yourself</h2>
     <div class="app-grid">
+      <button class="app-btn" id="nm-open" onclick="showNextMove()" hidden>
+        <span class="btn-icon" style="background:#15803d"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.5"/><path d="M8 16c5-1 2-8 9-9"/><path d="m14 4 4 3-3 4"/></svg></span>
+        <div class="btn-text"><h3>Next Move</h3><p>Chess for football: you move, then the reds move</p></div>
+      </button>
       <button class="app-btn btn-quiz" onclick="showQuiz()">
         <span class="btn-icon" style="background:#d97706"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg></span>
         <div class="btn-text"><h3>How We Play Quiz</h3><p>Test yourself &mdash; beginner, intermediate and expert</p></div>
@@ -2584,6 +2650,45 @@ html[data-wallpaper] .home-body .tod-label{color:#fbbf24}
   <div class="skills-body" id="skills-body"></div>
 </div>
 
+<!-- ===== NEXT MOVE (next-move.js) ===== -->
+<div id="app-move">
+  <div class="skills-topbar">
+    <button class="back-btn" id="nm-back">&larr; Back</button>
+    <span class="skills-topbar-title" id="nm-title">Next Move</span>
+    <div style="width:44px"></div>
+  </div>
+  <div class="nm-body" id="nm-list">
+    <p class="nm-intro">Like chess, but football! You move, then the reds move.</p>
+    <ul class="nm-rules">
+      <li><b>Your turn:</b> one run if you want it (up to 2 squares), then pass, dribble 1 square or shoot.</li>
+      <li><b>Watch out:</b> a red right next to the ball wins it. On the diagonal, you&rsquo;re safe.</li>
+      <li><b>Passes:</b> a red in the way cuts it out.</li>
+    </ul>
+    <div id="nm-items"></div>
+  </div>
+  <div class="nm-body" id="nm-game" hidden>
+    <p class="nm-brief" id="nm-brief"></p>
+    <svg id="nm-pitch" role="group" aria-label="The pitch, in squares. You attack towards the top."></svg>
+    <div id="nm-controls">
+      <p class="nm-tip"><b id="nm-turn"></b> <span id="nm-tip" role="status"></span></p>
+      <div class="nm-row">
+        <button type="button" class="nm-btn nm-move" id="nm-run">Run</button>
+        <button type="button" class="nm-btn nm-move" id="nm-pass">Pass</button>
+        <button type="button" class="nm-btn nm-move" id="nm-dribble">Dribble</button>
+        <button type="button" class="nm-btn nm-move" id="nm-shoot">Shoot</button>
+      </div>
+      <div class="nm-row nm-small">
+        <button type="button" class="nm-btn" id="nm-back-one">Take back</button>
+        <button type="button" class="nm-btn" id="nm-restart">Start again</button>
+        <button type="button" class="nm-btn" id="nm-hint-btn">Hint</button>
+      </div>
+      <p class="nm-hint" id="nm-hint" hidden></p>
+    </div>
+    <div class="nm-result" id="nm-result" role="status" hidden></div>
+    <ol class="nm-moves" id="nm-moves" aria-label="Moves so far"></ol>
+  </div>
+</div>
+
 <!-- ===== LEARNING POSITIONS ===== -->
 <div id="app-positions">
   <div class="pos-learn-topbar">
@@ -3860,6 +3965,8 @@ document.querySelectorAll('.guide-video-link').forEach(link=>{
 });
 </script>
 <script src="/training-hub/formats.js"></script>
+<script src="/training-hub/next-move-engine.js"></script>
+<script src="/training-hub/next-move.js"></script>
 <script>
 /* The club's name and slogan come from the hub's settings (club.config.ts). */
 fetch('/api/club').then(function(r){ return r.json(); }).then(function(c){
@@ -4147,6 +4254,7 @@ function buildHubSearch(){
     { title:'Tactical Guide', where:'Section', words:'how we play tactics pitch diagrams positions cards', go:function(){ showGuide(); } },
     { title:'How We Play Quiz', where:'Section', words:'quiz test questions beginner intermediate expert personal best', go:function(){ showQuiz(); } },
     { title:'Skill Challenges', where:'Section', words:'skills challenges weekly tick practice', go:function(){ showSkills(); } },
+    ...(document.getElementById('nm-open').hidden ? [] : [{ title:'Next Move', where:'Section', words:'game chess plan pass run dribble tactics play situations stars', go:function(){ showNextMove(); } }]),
     { title:'Learning Positions', where:'Section', words:'positions zones where to be formation shape', go:function(){ showPositions(); } },
     { title:'Glossary', where:'Tactical Guide', words:'words terms meaning definitions', go:function(){ showGuide(); showGlossary(); } }
   ];
