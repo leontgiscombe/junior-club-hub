@@ -17,11 +17,11 @@ body {
   background: linear-gradient(to bottom, rgb(0 0 0 / 55%), rgb(0 0 0 / 25%), rgb(0 0 0 / 45%));
 }
 @media screen {
-  html[data-wallpaper] :is(#app-guide, #app-skills, #app-positions, #screen-home, #screen-quiz, .hs-sheet) {
+  html[data-wallpaper] :is(#app-guide, #app-skills, #app-move, #app-positions, #screen-home, #screen-quiz, .hs-sheet) {
     background: rgb(242 242 247 / 88%) !important;
   }
   /* light, as on the hub's tool pages (globals.css): the cards are dark already */
-  html.dark[data-wallpaper] :is(#app-guide, #app-skills, #app-positions, #screen-home, #screen-quiz) {
+  html.dark[data-wallpaper] :is(#app-guide, #app-skills, #app-move, #app-positions, #screen-home, #screen-quiz) {
     background: rgb(0 0 0 / 25%) !important;
   }
   /* the screens' top bars: see-through over the wallpaper, as the hub's (globals.css .wp-bar) */
