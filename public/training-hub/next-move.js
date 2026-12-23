@@ -1,27 +1,26 @@
-/* Next Move: the player plans what the team does next, then watches the other
-   team react. This is the screen; the situations and rules are in
-   next-move-engine.js. Tap a teammate to pass to them; drag a player to move
-   them. Stars are kept with the quiz's personal bests (getPB/setPB), so they
-   follow a player to a new device. 5v5 and 7v7 only, for now. */
+/* Next Move: a positioning game played on squares and in turns, like chess. This
+   is the screen; the situations and rules are in next-move-engine.js. Pick Run,
+   Pass, Dribble or Shoot and the squares that can be tapped light up; then the
+   reds have their turn. Stars are kept with the quiz's personal bests
+   (getPB/setPB), so they follow a player to a new device. 5v5 and 7v7 only, for now. */
 (function () {
-  var G = NextMove, COLOURS = { gk: ["#f9a825", "#e65100"], us: ["#43a047", "#fff"], hi_mid: ["#1565c0", "#fff"], hi_wide: ["#6a1b9a", "#fff"], hi_st: ["#e65100", "#fff"] };
+  var G = NextMove, SQ = 40, COLOURS = { gk: ["#f9a825", "#e65100"], us: ["#1b5e20", "#fff"], hi_mid: ["#1565c0", "#fff"], hi_wide: ["#6a1b9a", "#fff"], hi_st: ["#e65100", "#fff"] };
   var LOST = {
-    cut: ["Cut out!", "A red player was in the way of that pass. Move someone first, or go round."],
-    tackled: ["Tackled!", "The dribble went too close to a red player. Go into space, or pass sooner."],
-    slow: ["Too slow!", "A red player got to the ball while you were waiting. Pass it sooner."],
-    "tight-pass": ["Red got there first!", "That player was marked. Pass to someone with more space."],
-    blocked: ["Blocked!", "There were red players in front of the shot. Find a clearer way to goal."],
-    far: ["Saved!", "That was a long way out. Get closer before you shoot."],
-    tight: ["Just wide!", "It’s hard to score from the side. Get it to someone in front of the goal."]
+    cut: ["Cut out!", "A red was in the way of that pass. Look for a clear line, or run someone into one first."],
+    tackled: ["Tackled!", "A red right next to the ball wins it. Keep a square away, or stay on the diagonal."],
+    blocked: ["Blocked!", "There was a red in front of the shot. Find a square with a clear way to goal."],
+    turns: ["Out of turns!", "You kept the ball. Can you get there quicker?"]
   };
-  var sit = null, moves = [], tries = 0, playing = 0, drag = null, svg = null, shown = null;
+  var sit = null, game = null, past = [], film = [], mode = "pass", who = null, tries = 0, busy = false, turnId = 0, svg = null;
   var $ = function (id) { return document.getElementById(id); };
+  var quick = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function list() { return G.SITUATIONS[HUB_FMT] || null; }
   function shape() { return typeof HUB_SHAPE === "string" ? HUB_SHAPE : ""; }
+  function name(k) { return G.nameOf(sit, k, shape()); }
   function bestOf(s) { var b = getPB("move" + s.id); return b ? Math.min(3, b.score) : 0; }
   function starRow(n) { return '<span class="nm-stars" role="img" aria-label="' + n + ' of 3 stars">' + [1, 2, 3].map(function (i) { return '<i class="' + (i <= n ? "on" : "") + '">★</i>'; }).join("") + "</span>"; }
-  function goalText(s) { return s.goal.t === "score" ? "Score a goal" : "Get the ball past the yellow line"; }
+  function goalText(s) { return s.goal.t === "score" ? "Score a goal" : "Get the ball to a yellow square, safely"; }
 
   /* ── The list ── */
   function showNextMove() {
@@ -33,6 +32,7 @@
   function showList() {
     stop(); sit = null;
     $("nm-list").hidden = false; $("nm-game").hidden = true;
+    document.documentElement.classList.remove("nm-playing");
     $("nm-title").textContent = "Next Move";
     var box = $("nm-items"); box.innerHTML = "";
     list().forEach(function (s, i) {
@@ -45,226 +45,240 @@
     window.scrollTo(0, 0);
   }
   function open(s) {
-    stop(); sit = s; moves = []; tries = 0;
+    sit = s; tries = 0;
     $("nm-list").hidden = true; $("nm-game").hidden = false;
+    document.documentElement.classList.add("nm-playing");
     $("nm-title").textContent = s.title;
     $("nm-brief").textContent = G.words(s, s.brief, shape());
     $("nm-hint").hidden = true; $("nm-hint").textContent = G.words(s, s.hint, shape());
     $("nm-shoot").hidden = s.goal.t !== "score";
-    tell(""); plan();
-    window.scrollTo(0, 0);
+    again();
   }
+  /** The situation from the start. */
+  function again() {
+    stop(); game = G.start(sit); past = []; film = [{ view: viewOf(game), text: "" }];
+    $("nm-moves").innerHTML = "";
+    svg.setAttribute("viewBox", "-3 -11 " + (game.board.cols * SQ + 6) + " " + (game.board.rows * SQ + 22));
+    svg.style.maxWidth = "calc(54vh * " + (game.board.cols / game.board.rows).toFixed(3) + ")";
+    ready(); window.scrollTo(0, 0);
+  }
+  function stop() { turnId++; busy = false; }
 
-  /* ── The pitch ── */
-  function drawPitch() {
+  /* ── The board ── */
+  function mid(sq) { return [sq[0] * SQ + SQ / 2, sq[1] * SQ + SQ / 2]; }
+  /** What a moment looks like: everyone's place on the board, and the ball's. */
+  function viewOf(g) {
+    var us = {}; Object.keys(g.us).forEach(function (k) { us[k] = mid(g.us[k]); });
+    return { us: us, reds: g.reds.map(mid), ball: feet(us[g.ball]) };
+  }
+  function feet(p) { return [p[0] + 12, p[1] - 12]; }
+  function drawBoard() {
+    var b = sit ? game.board : null, W = b.cols * SQ, H = b.rows * SQ, c = W / 2;
     svg.innerHTML = "";
-    var defs = el("defs", {}, svg);
-    [["nm-a", "#ffd54f"], ["nm-g", "#ccff90"], ["nm-w", "#fff"]].forEach(function (m) {
-      var k = el("marker", { id: m[0], viewBox: "0 0 7 6", markerWidth: 4.2, markerHeight: 3.6, refX: 5, refY: 3, orient: "auto" }, defs);
-      el("path", { d: "M0,0 L0,6 L7,3 z", fill: m[1] }, k);
-    });
-    for (var i = 0; i < 6; i++) el("rect", { x: 0, y: i * 40, width: 200, height: 40, fill: i % 2 ? "#2e7d32" : "#388e3c" }, svg);
-    var g = el("g", { fill: "none", stroke: "rgba(255,255,255,.75)", "stroke-width": 1.2 }, svg);
-    el("rect", { x: 3, y: 3, width: 194, height: 234 }, g);
-    el("path", { d: "M3 120H197M55 3V38H145V3M55 237V202H145V237" }, g);
-    el("circle", { cx: 100, cy: 120, r: 20 }, g);
-    el("rect", { x: 80, y: -4, width: 40, height: 7, fill: "rgba(255,255,255,.35)" }, g);
-    el("rect", { x: 80, y: 237, width: 40, height: 7, fill: "rgba(255,255,255,.35)" }, g);
-    if (sit.goal.t === "line") {
-      var x = sit.goal.side ? 100 : 3;
-      el("rect", { x: x, y: 3, width: 197 - x, height: sit.goal.y - 3, fill: "rgba(255,213,79,.2)" }, svg);
-      el("line", { x1: x, y1: sit.goal.y, x2: 197, y2: sit.goal.y, stroke: "#ffd54f", "stroke-width": 2.5, "stroke-dasharray": "7 4" }, svg);
-      if (sit.goal.side) el("line", { x1: x, y1: 3, x2: x, y2: sit.goal.y, stroke: "#ffd54f", "stroke-width": 1.5, "stroke-dasharray": "3 4" }, svg);
+    for (var r = 0; r < b.rows; r++) for (var x = 0; x < b.cols; x++) {
+      el("rect", { x: x * SQ, y: r * SQ, width: SQ, height: SQ, fill: (r + x) % 2 ? "#2e7d32" : "#43a047" }, svg);
+      if (G.inTarget(sit, b, [x, r])) el("rect", { x: x * SQ, y: r * SQ, width: SQ, height: SQ, fill: "#fdd835", opacity: (r + x) % 2 ? 0.62 : 0.74 }, svg);
+      if (sit.goal.t === "score" && G.canScoreFrom(b, [x, r])) el("rect", { x: x * SQ, y: r * SQ, width: SQ, height: SQ, fill: "#fdd835", opacity: (r + x) % 2 ? 0.62 : 0.74 }, svg);
     }
+    var g = el("g", { fill: "none", stroke: "rgba(255,255,255,.8)", "stroke-width": 1.6 }, svg);
+    el("rect", { x: 0, y: 0, width: W, height: H }, g);
+    el("path", { d: "M0 " + H / 2 + "H" + W }, g);
+    el("circle", { cx: c, cy: H / 2, r: SQ * 0.8 }, g);
+    [-9, H].forEach(function (y) { el("rect", { x: c - 26, y: y, width: 52, height: 9, fill: "rgba(255,255,255,.4)" }, g); });
   }
-  function arrow(a, b, kind) {
-    var d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < 4) return;
-    var cut = Math.min(kind === "pass" ? 11 : 2, d / 3), k = (d - cut) / d;
-    var c = { pass: ["#ffd54f", "nm-a", ""], run: ["#ccff90", "nm-g", "4 3"], dribble: ["#fff", "nm-w", "2 2.5"] }[kind];
-    el("line", { x1: a[0], y1: a[1], x2: a[0] + (b[0] - a[0]) * k, y2: a[1] + (b[1] - a[1]) * k, stroke: c[0], "stroke-width": 2.4, "stroke-dasharray": c[2], "marker-end": "url(#" + c[1] + ")" }, svg);
+  function disc(p, label, fill, stroke) {
+    var g = el("g", { transform: "translate(" + p[0] + " " + p[1] + ")" }, svg);
+    el("circle", { r: 15, fill: fill, stroke: stroke, "stroke-width": 2.4 }, g);
+    if (label) tx(label, { y: label.length > 2 ? 3.6 : 4.6, "text-anchor": "middle", fill: "#fff", "font-size": label.length > 2 ? 10 : 13, "font-family": "system-ui,sans-serif", "font-weight": 800 }, g);
   }
-  function disc(p, label, fill, stroke, parent) {
-    var g = el("g", { transform: "translate(" + p[0] + " " + p[1] + ")" }, parent || svg);
-    el("circle", { r: 9, fill: fill, stroke: stroke, "stroke-width": 1.8 }, g);
-    if (label) tx(label, { y: label.length > 2 ? 2.3 : 3, "text-anchor": "middle", fill: "#fff", "font-size": label.length > 2 ? 6.2 : 8, "font-family": "system-ui,sans-serif", "font-weight": 800 }, g);
-    return g;
+  function draw(v) {
+    drawBoard();
+    v.reds.forEach(function (p, i) { disc(p, i === v.reds.length - 1 ? "GK" : "", "#e53935", "#7f0000"); });
+    Object.keys(v.us).forEach(function (k) { var n = name(k), c = COLOURS[roleType(n)] || COLOURS.us; disc(v.us[k], n, c[0], c[1]); });
+    el("circle", { "class": "nm-ball", cx: v.ball[0], cy: v.ball[1], r: 6, fill: "#fff", stroke: "#111", "stroke-width": 1.8 }, svg);
   }
-  function drawTeams(us, reds, ball) {
-    reds.forEach(function (r, i) { disc(r, i === reds.length - 1 ? "GK" : "", "#e53935", "#7f0000").setAttribute("class", "nm-red"); });
-    var out = {};
-    Object.keys(us).forEach(function (k) {
-      var name = G.nameOf(sit, k, shape()), c = COLOURS[roleType(name)] || COLOURS.us;
-      out[k] = disc(us[k], name, c[0], c[1]);
-    });
-    // at a player's feet, the ball sits beside their letters
-    var held = Object.keys(us).some(function (k) { return Math.hypot(us[k][0] - ball[0], us[k][1] - ball[1]) < 1; });
-    var b = held ? [ball[0] + 7, ball[1] - 7] : ball;
-    el("circle", { "class": "nm-ball", cx: b[0], cy: b[1], r: 3.8, fill: "#fff", stroke: "#222", "stroke-width": 1.2 }, svg);
-    return out;
-  }
-
-  /* ── Planning ── */
-  function plan() {
-    playing = 0; shown = null;
-    $("nm-result").hidden = true; $("nm-controls").hidden = false;
-    var focus = document.activeElement && document.activeElement.getAttribute("data-who");
-    drawPitch();
-    var p = G.planned(sit, moves), at = {}, ball = sit.ball;
-    Object.keys(sit.us).forEach(function (k) {
-      at[k] = sit.us[k];
-      // where a player who's moving started from
-      if (p.at[k][0] !== at[k][0] || p.at[k][1] !== at[k][1]) el("circle", { cx: at[k][0], cy: at[k][1], r: 7, fill: "rgba(255,255,255,.18)", stroke: "rgba(255,255,255,.6)", "stroke-width": 1, "stroke-dasharray": "2 2" }, svg);
-    });
-    moves.forEach(function (m) {
-      if (m.t === "run") { arrow(at[m.who], m.to, "run"); at[m.who] = m.to; }
-      if (m.t === "dribble") { arrow(at[ball], m.to, "dribble"); at[ball] = m.to; }
-      if (m.t === "pass") { arrow(at[ball], at[m.who], "pass"); ball = m.who; }
-      if (m.t === "shoot") arrow(at[ball], [100, 2], "pass");
-    });
-    if (drag && drag.to) {
-      el("circle", { cx: drag.from[0], cy: drag.from[1], r: drag.max, fill: "rgba(255,255,255,.12)", stroke: "rgba(255,255,255,.7)", "stroke-width": 1, "stroke-dasharray": "3 3" }, svg);
-      arrow(drag.from, drag.to, drag.who === p.ball ? "dribble" : "run");
-      p.at[drag.who] = drag.to;
-    }
-    if (!p.shot) el("circle", { "class": "nm-has", cx: p.at[p.ball][0], cy: p.at[p.ball][1], r: 12.5, fill: "none", stroke: "#fff", "stroke-width": 1.6 }, svg);
-    var discs = drawTeams(p.at, sit.reds.map(function (r) { return r.at; }).concat([[100, 10]]), p.at[p.ball]);
-    Object.keys(discs).forEach(function (k) {
-      var g = discs[k], name = G.nameOf(sit, k, shape());
-      g.setAttribute("data-who", k); g.setAttribute("tabindex", "0"); g.setAttribute("role", "button");
-      g.setAttribute("aria-label", k === p.ball ? name + " has the ball. Arrow keys to dribble." : "Pass to " + name + ". Arrow keys to make them run.");
-      if (k === focus && !drag) g.focus();
-    });
-    var full = p.count >= G.RULES.maxBall;
-    $("nm-shoot").disabled = p.shot;
-    $("nm-undo").disabled = $("nm-clear").disabled = !moves.length;
-    $("nm-play").disabled = !moves.length;
-    $("nm-tip").textContent = p.shot ? "Ready! Press Play to watch it."
-      : full ? "That’s all your moves. Press Play to watch it."
-      : !moves.length ? "Tap a teammate to pass. Drag a player to move them."
-      : Object.keys(p.waiting).length ? "Now move the ball: they run at the same time."
-      : "Add another move, or press Play.";
-  }
-  function tell(text) { $("nm-say").textContent = text; }
-  function add(m) {
-    var p = G.planned(sit, moves);
-    if (p.shot) { tell("You’ve taken your shot. Undo it to add more."); return; }
-    if (m.t !== "run" && m.t !== "shoot" && p.count >= G.RULES.maxBall) { tell("You can move the ball " + G.RULES.maxBall + " times."); return; }
-    // moving the same player again before the ball moves changes their run
-    if (m.t === "run") moves = moves.filter(function (x, i) { return !(x.t === "run" && x.who === m.who && i >= lastBall()); });
-    moves.push(m); tell("");
-  }
-  function lastBall() { for (var i = moves.length; i > 0; i--) if (moves[i - 1].t !== "run") return i; return 0; }
-  /** Where a player's next move starts: before their run, if it's still to happen. */
-  function startOf(who) { return G.planned(sit, moves.filter(function (x, i) { return !(x.t === "run" && x.who === who && i >= lastBall()); })).at[who]; }
-
-  function point(e) {
-    var q = svg.createSVGPoint(); q.x = e.clientX; q.y = e.clientY;
-    q = q.matrixTransform(svg.getScreenCTM().inverse());
-    return [q.x, q.y];
-  }
-  function down(e) {
-    if (playing || shown || drag || !sit) return;
-    var at = point(e), p = G.planned(sit, moves), who = null, best = 17;
-    Object.keys(p.at).forEach(function (k) { var d = Math.hypot(p.at[k][0] - at[0], p.at[k][1] - at[1]); if (d < best) { best = d; who = k; } });
-    if (!who) return;
-    e.preventDefault();
-    var has = who === p.ball;
-    drag = { who: who, id: e.pointerId, at: at, from: has ? p.at[who] : startOf(who), max: has ? G.RULES.dribbleMax : G.RULES.runMax, to: null };
-    svg.setPointerCapture(e.pointerId);
-  }
-  function move(e) {
-    if (!drag || e.pointerId !== drag.id) return;
-    var at = point(e);
-    if (!drag.to && Math.hypot(at[0] - drag.at[0], at[1] - drag.at[1]) < 7) return;
-    drag.to = G.reach(drag.from, at, drag.max);
-    plan();
-  }
-  function up(e) {
-    if (!drag || e.pointerId !== drag.id) return;
-    var d = drag; drag = null;
-    if (e.type === "pointercancel") { plan(); return; }
-    var has = d.who === G.planned(sit, moves).ball;
-    if (d.to) add(has ? { t: "dribble", to: d.to } : { t: "run", who: d.who, to: d.to });
-    else if (has) tell("They already have the ball. Drag them to dribble.");
-    else add({ t: "pass", who: d.who });
-    if (window.hubHaptic) window.hubHaptic();   // touches only: on an iPhone it takes the keyboard's focus
-    plan();
-  }
-  function key(e) {
-    var who = e.target.getAttribute && e.target.getAttribute("data-who");
-    var by = { ArrowUp: [0, -10], ArrowDown: [0, 10], ArrowLeft: [-10, 0], ArrowRight: [10, 0] }[e.key];
-    if (!who || playing || shown || (!by && e.key !== "Enter" && e.key !== " ")) return;
-    e.preventDefault();
-    var p = G.planned(sit, moves), has = who === p.ball, last = moves[moves.length - 1];
-    if (!by) { if (!has) add({ t: "pass", who: who }); plan(); return; }
-    var to = [p.at[who][0] + by[0], p.at[who][1] + by[1]];
-    if (has) {
-      if (last && last.t === "dribble") moves.pop();
-      add({ t: "dribble", to: G.reach(G.planned(sit, moves).at[who], to, G.RULES.dribbleMax) });
-    } else add({ t: "run", who: who, to: G.reach(startOf(who), to, G.RULES.runMax) });
-    plan();
-  }
-
-  /* ── Playing it out ── */
-  function stop() { if (playing) cancelAnimationFrame(playing); playing = 0; shown = null; drag = null; }
-  function run(demo) {
-    if (playing || !moves.length) return;
-    window.scrollTo(0, 0);
-    var r = G.play(sit, moves), began = null, step = G.RULES.dt * 1000;
-    $("nm-controls").hidden = true; $("nm-result").hidden = true; tell("");
-    function frame(now) {
+  /** Slides from one moment to the next, then calls `then` (unless something else has started). */
+  function slide(a, b, ms, then) {
+    var id = turnId, began = null;
+    if (quick) ms = 1;
+    function step(now) {
+      if (id !== turnId) return;
       if (began === null) began = now;
-      var i = Math.min(r.frames.length - 1, Math.floor((now - began) / step)), f = r.frames[i];
-      drawPitch(); drawTeams(f.us, f.reds, f.ball);
-      if (i < r.frames.length - 1) { playing = requestAnimationFrame(frame); return; }
-      playing = 0;
-      if (r.end) el("circle", { cx: f.ball[0], cy: f.ball[1], r: 15, fill: "none", stroke: r.end === "far" || r.end === "tight" ? "#fff" : "#ff5252", "stroke-width": 2.5 }, svg);
-      finish(r, demo);
+      var k = Math.min(1, (now - began) / ms), e = k * (2 - k), mix = function (p, q) { return [p[0] + (q[0] - p[0]) * e, p[1] + (q[1] - p[1]) * e]; };
+      var us = {}; Object.keys(b.us).forEach(function (n) { us[n] = mix(a.us[n], b.us[n]); });
+      draw({ us: us, reds: b.reds.map(function (p, i) { return mix(a.reds[i], p); }), ball: mix(a.ball, b.ball) });
+      if (k < 1) requestAnimationFrame(step); else then();
     }
-    playing = requestAnimationFrame(frame);
+    requestAnimationFrame(step);
   }
-  function finish(r, demo) {
-    shown = r;
+  function wait(ms, then) { var id = turnId; setTimeout(function () { if (id === turnId) then(); }, quick ? 1 : ms); }
+
+  /* ── Our turn ── */
+  /** The board, waiting for a tap. */
+  function ready(byKey) {
+    busy = false;
+    $("nm-result").hidden = true; $("nm-controls").hidden = false;
+    draw(viewOf(game));
+    var at = game.us[game.ball], pressed = G.nextTo(game.reds, at) >= 0, p = mid(at);
+    // who has the ball, in red if it's about to be won off them
+    el("circle", { "class": pressed ? "nm-danger" : "", cx: p[0], cy: p[1], r: 18.5, fill: "none", stroke: pressed ? "#ff1744" : "#fff", "stroke-width": pressed ? 4 : 2.4 }, svg);
+    var runners = Object.keys(game.us).filter(function (k) { return G.runs(game, k).length; });
+    if (mode === "run" && !runners.length) mode = "pass";
+    if (mode === "pass") G.passes(game).forEach(function (k) { ring(game.us[k], "Pass to " + name(k), function (key) { ball({ t: "pass", who: k }, key); }); });
+    if (mode === "dribble") G.dribbles(game).forEach(function (sq) { dot(sq, "Dribble to " + place(sq), function (key) { ball({ t: "dribble", to: sq }, key); }); });
+    if (mode === "run") {
+      if (who) G.runs(game, who).forEach(function (sq) { dot(sq, name(who) + " runs to " + place(sq), function (key) { runTo(sq, key); }); });
+      runners.forEach(function (k) { ring(game.us[k], "Pick " + name(k) + " to run", function (key) { who = k; ready(key); }, k === who); });
+    }
+    [["run", !runners.length], ["pass", false], ["dribble", !G.dribbles(game).length]].forEach(function (b) {
+      $("nm-" + b[0]).disabled = b[1]; $("nm-" + b[0]).setAttribute("aria-pressed", String(mode === b[0]));
+    });
+    $("nm-shoot").disabled = !G.canShoot(game);
+    $("nm-back-one").disabled = $("nm-restart").disabled = !past.length;
+    $("nm-turn").textContent = "Turn " + game.turn + " of " + sit.turns;
+    $("nm-tip").textContent = mode === "run" ? (who ? "Tap a square for " + name(who) + " to run to." : "Tap a player to run. You still get to move the ball after.")
+      : mode === "dribble" ? "Tap a square next to " + name(game.ball) + "."
+      : pressed ? "Watch out! A red is next to the ball. Move it now."
+      : G.canShoot(game) ? "You’re in a shooting square!"
+      : game.ran ? "Now move the ball: tap a teammate to pass."
+      : "Tap a teammate to pass, or pick another move.";
+    if (byKey) { var first = svg.querySelector(".nm-tap"); if (first) first.focus(); }
+  }
+  function place(sq) { return "column " + (sq[0] + 1) + ", row " + (game.board.rows - sq[1]); }
+  function tap(sq, label, go) {
+    var t = el("rect", { "class": "nm-tap", x: sq[0] * SQ + 1, y: sq[1] * SQ + 1, width: SQ - 2, height: SQ - 2, rx: 6, fill: "transparent", tabindex: 0, role: "button", "aria-label": label }, svg);
+    t.addEventListener("click", function () { if (!busy) go(false); });
+    t.addEventListener("keydown", function (e) { if (!busy && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); go(true); } });
+  }
+  function dot(sq, label, go) {
+    var p = mid(sq);
+    el("rect", { x: sq[0] * SQ + 2, y: sq[1] * SQ + 2, width: SQ - 4, height: SQ - 4, rx: 5, fill: "rgba(255,255,255,.28)", stroke: "#fff", "stroke-width": 1.6 }, svg);
+    el("circle", { cx: p[0], cy: p[1], r: 5, fill: "#fff" }, svg);
+    tap(sq, label, go);
+  }
+  function ring(sq, label, go, on) {
+    el("rect", { x: sq[0] * SQ + 2, y: sq[1] * SQ + 2, width: SQ - 4, height: SQ - 4, rx: 5, fill: "none", stroke: on ? "#ffeb3b" : "#fff", "stroke-width": on ? 3.4 : 2.2 }, svg);
+    tap(sq, label, go);
+  }
+  function pick(m) { if (busy || !game || game.over) return; mode = m; who = null; ready(); }
+  /** Remembers a moment for the replay, and says it in words. */
+  function keep(view, text, ours) {
+    film.push({ view: view, text: text });
+    if (!text) return;
+    var li = document.createElement("li"); li.className = ours ? "" : "red"; li.textContent = text;
+    $("nm-moves").appendChild(li);
+  }
+  function runTo(sq, byKey, then) {
+    past.push({ game: game, film: film.length, moves: $("nm-moves").children.length });
+    var before = viewOf(game), k = who;
+    busy = true; game = G.run(game, k, sq); who = null; mode = "pass";
+    if (!byKey && window.hubHaptic) window.hubHaptic();   // touches only: on an iPhone it takes the keyboard's focus
+    keep(viewOf(game), name(k) + " runs into space", true);
+    slide(before, viewOf(game), 380, then || function () { ready(byKey); });
+  }
+
+  /* ── The ball moves, then the reds ── */
+  function ball(m, byKey, then) {
+    past.push({ game: game, film: film.length, moves: $("nm-moves").children.length });
+    var before = viewOf(game), from = name(game.ball), after = G.ballMove(game, m), v, text, demo = !!then;
+    busy = true; who = null; mode = "pass";
+    if (!byKey && !demo && window.hubHaptic) window.hubHaptic();
+    $("nm-tip").textContent = "";
+    if (m.t === "shoot") {
+      v = viewOf(game); text = from + " shoots";
+      if (after.over === "goal") v.ball = [after.aim[0] * SQ + SQ / 2, -5];
+      else v.ball = mid(game.reds[after.by]);
+    } else if (m.t === "pass") {
+      text = from + " passes to " + name(m.who);
+      v = viewOf(after);
+      if (after.over === "cut") v.ball = mid(game.reds[after.by]);
+    } else { text = from + " dribbles"; v = viewOf(after); }
+    keep(v, text, true);
+    slide(before, v, m.t === "dribble" ? 320 : 420, function () {
+      game = G.redTurn(after);
+      if (after.over || game.over === "there") { wait(350, function () { finish(demo); }); return; }
+      wait(220, function () {
+        var next = viewOf(game), words = "Reds press and cover";
+        if (game.over === "tackled") { next = viewOf(after); next.reds[game.by] = next.us[after.ball]; next.ball = feet(next.us[after.ball]); words = "A red wins the ball"; }
+        else if (!game.moved.length) words = "Reds hold their places";
+        else if (game.moved.length === 1) words = "One red moves";
+        keep(next, words, false);
+        slide(v, next, 380, function () {
+          if (game.over) wait(300, function () { finish(demo); });
+          else if (then) then(); else ready(byKey);
+        });
+      });
+    });
+  }
+  /** Back to before the last thing we did. */
+  function takeBack() {
+    if (!past.length) return;
+    var last = past.pop(); stop();
+    game = last.game; film.length = last.film;
+    while ($("nm-moves").children.length > last.moves) $("nm-moves").lastChild.remove();
+    mode = "pass"; who = null; ready(); window.scrollTo(0, 0);
+  }
+
+  /* ── How it went ── */
+  function finish(demo) {
+    busy = true;
+    var r = G.score(game);
     if (!demo) {
-      tries++;
+      if (!r.won) tries++;
       if (r.stars > bestOf(sit)) setPB("move" + sit.id, r.stars, 3);
       if (r.won && window.hubHaptic) window.hubHaptic();
     }
-    var why = LOST[r.end], next = list()[list().indexOf(sit) + 1];
-    var title = demo ? "That’s one way" : r.scored ? "Goal!" : r.won ? "You did it!" : why ? why[0] : "Nearly!";
-    var text = r.won ? sit.why : why ? why[1] : sit.goal.t === "score" ? "You kept the ball, but nobody took a shot." : "You kept the ball, but it didn’t get past the yellow line" + (sit.goal.side ? " on the right." : ".");
+    var why = LOST[game.over], next = list()[list().indexOf(sit) + 1];
+    var title = demo ? "That’s one way" : game.over === "goal" ? "Goal!" : r.won ? "You did it!" : why[0];
     var tick = function (ok, t) { return '<li class="' + (ok ? "ok" : "") + '"><i aria-hidden="true">' + (ok ? "★" : "☆") + "</i>" + t + '<span class="nm-sr">' + (ok ? ": done" : ": not yet") + "</span></li>"; };
-    $("nm-result").innerHTML = "<h2>" + title + "</h2><p>" + G.words(sit, text, shape()) + "</p>" +
-      (demo ? "" : "<ul>" + tick(r.kept, "Pass and keep the ball") + tick(r.won, goalText(sit)) + tick(r.bonus, sit.bonus.text) + "</ul>") + '<div class="nm-row" id="nm-after"></div>';
-    var row = $("nm-after"), button = function (label, main, go) { var b = document.createElement("button"); b.type = "button"; b.className = "nm-btn" + (main ? " main" : ""); b.textContent = label; b.onclick = go; row.appendChild(b); };
-    if (demo) button("My turn", true, function () { moves = []; plan(); window.scrollTo(0, 0); });
-    else {
-      button("Change my plan", !r.won, function () { plan(); window.scrollTo(0, 0); });
-      if (r.won && next) button("Next one", true, function () { open(next); });
-      else if (r.won) button("All situations", true, showList);
-      if (!r.won && tries >= 2) button("Show me one way", false, function () { moves = sit.example.slice(); run(true); });
+    $("nm-result").innerHTML = "<h2>" + title + "</h2><p>" + G.words(sit, r.won ? sit.why : why[1], shape()) + "</p>" +
+      (demo ? "" : "<ul>" + tick(r.kept, "Keep the ball") + tick(r.won, goalText(sit)) + tick(r.bonus, sit.bonus.text) + "</ul>") + '<div class="nm-row" id="nm-after"></div>';
+    var button = function (label, main, go) { var b = document.createElement("button"); b.type = "button"; b.className = "nm-btn" + (main ? " main" : ""); b.textContent = label; b.onclick = go; $("nm-after").appendChild(b); };
+    if (demo) button("My turn", true, again);
+    else if (r.won) {
+      button("Watch it again", false, replay);
+      button("Play again", false, again);
+      if (next) button("Next one", true, function () { open(next); }); else button("All situations", true, showList);
+    } else {
+      button("Take that back", true, takeBack);
+      button("Start again", false, again);
+      if (tries >= 2) button("Show me one way", false, showMe);
     }
-    $("nm-result").hidden = false;
-    $("nm-result").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    $("nm-controls").hidden = true; $("nm-result").hidden = false;
+    $("nm-result").scrollIntoView({ behavior: quick ? "auto" : "smooth", block: "nearest" });
+  }
+  /** The whole move, start to finish, without stopping. */
+  function replay() {
+    stop(); busy = true; window.scrollTo(0, 0);
+    var i = 0;
+    (function on() {
+      if (i >= film.length - 1) { wait(400, function () { $("nm-result").scrollIntoView({ behavior: quick ? "auto" : "smooth", block: "nearest" }); }); return; }
+      slide(film[i].view, film[i + 1].view, 420, function () { i++; on(); });
+    })();
+  }
+  function showMe() {
+    again(); busy = true;
+    $("nm-controls").hidden = true;
+    var i = 0;
+    (function on() {
+      var m = sit.example[i++], go = function () { ball(m, false, on); };
+      if (!m) return;
+      wait(500, function () { if (m.run) { who = m.run[0]; runTo([m.run[1], m.run[2]], true, function () { wait(250, go); }); } else go(); });
+    })();
   }
 
   /* ── The page around it ── */
   svg = $("nm-pitch");
-  svg.addEventListener("pointerdown", down);
-  svg.addEventListener("pointermove", move);
-  svg.addEventListener("pointerup", up);
-  svg.addEventListener("pointercancel", up);
-  svg.addEventListener("keydown", key);
   $("nm-back").onclick = function () { if (sit) showList(); else showAppHome(); };
-  $("nm-shoot").onclick = function () { add({ t: "shoot" }); plan(); };
-  $("nm-undo").onclick = function () { moves.pop(); tell(""); plan(); };
-  $("nm-clear").onclick = function () { moves = []; tell(""); plan(); };
-  $("nm-play").onclick = function () { run(false); };
+  ["run", "pass", "dribble"].forEach(function (m) { $("nm-" + m).onclick = function () { pick(m); }; });
+  $("nm-shoot").onclick = function () { if (!busy && G.canShoot(game)) ball({ t: "shoot" }); };
+  $("nm-back-one").onclick = function () { if (!busy) takeBack(); };
+  $("nm-restart").onclick = function () { if (!busy) again(); };
   $("nm-hint-btn").onclick = function () { $("nm-hint").hidden = !$("nm-hint").hidden; $("nm-hint").scrollIntoView({ behavior: "smooth", block: "nearest" }); };
 
   // the hub's other screens close this one
   var home0 = showAppHome, guide0 = showGuide, quiz0 = showQuiz, skills0 = showSkills, positions0 = showPositions, format0 = applyHubFormat, progress0 = refreshHomeProgress;
-  var close = function () { stop(); sit = null; $("app-move").style.display = "none"; };
+  var close = function () { stop(); sit = null; $("app-move").style.display = "none"; document.documentElement.classList.remove("nm-playing"); };
   showAppHome = function () { close(); home0(); };
   showGuide = function () { close(); guide0(); };
   showQuiz = function () { close(); quiz0(); };

@@ -22,7 +22,7 @@ export type PageEntry = {
 export const PAGES: PageEntry[] = [
   // everyone
   { title: "Home", where: "Page", href: "/", words: "start main dashboard up next last result", who: "all" },
-  { title: "Training Hub", where: "Page", href: "/training-hub", words: "tactics quiz next move game skills challenges how we play players", who: "all", feature: "trainingHub", external: true },
+  { title: "Training Hub", where: "Page", href: "/training-hub", words: "tactics quiz next move chess game skills challenges how we play players", who: "all", feature: "trainingHub", external: true },
   { title: "Kit Sizes", where: "Kit", href: "/kit", words: "kit shirt shorts socks size form order", who: "all", feature: "kitSizes" },
   { title: "Request Kit", where: "Kit", href: "/kit/request", words: "ask kit new shirt lost jacket rain coat replacement order", who: "all", feature: "kitSizes" },
   { title: "Results", where: "Page", href: "/results", words: "scores league table top scorers fixtures", who: "all" },

@@ -371,8 +371,10 @@ html.dark .guide-footer{color:#9ca3af}
 #app-move{display:none;min-height:100vh;background:#f2f2f7;color:#111827}
 #app-move [hidden],.home-body .app-btn[hidden],.prog-row[hidden]{display:none}
 .nm-body{max-width:520px;margin:0 auto;padding:6px 16px calc(120px + env(safe-area-inset-bottom))}
-/* scrolled to, they stop clear of the tab bar */
-.nm-hint,.nm-result{scroll-margin-bottom:calc(110px + env(safe-area-inset-bottom))}
+/* the board needs the room, so the tab bar goes while it's being played */
+html.nm-playing #hub-tabbar{display:none}
+#nm-game{padding-top:0;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.nm-hint,.nm-result{scroll-margin-bottom:calc(16px + env(safe-area-inset-bottom))}
 .nm-intro{font-size:14px;line-height:1.45;color:#4b5563;margin:4px 4px 14px}
 .nm-item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:0;border-radius:18px;padding:14px;margin-bottom:10px;font:inherit;color:inherit;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .nm-num{flex-shrink:0;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#15803d;color:#fff;font-weight:800}
@@ -383,13 +385,22 @@ html.dark .guide-footer{color:#9ca3af}
 .nm-stars i{font-style:normal;color:#d1d5db}
 .nm-stars i.on{color:#f59e0b}
 .nm-brief{font-size:16px;font-weight:700;line-height:1.35;margin:2px 4px 10px;text-align:center}
-/* the pitch takes the drags, so the page mustn't scroll under a finger there */
-#nm-pitch{display:block;margin:0 auto;width:100%;max-width:calc(54vh * .8);border-radius:14px;background:#2e7d32;touch-action:none;user-select:none;-webkit-user-select:none}
-#nm-pitch [data-who]{cursor:grab;outline:none}
-#nm-pitch [data-who]:focus-visible circle{stroke:#ffeb3b;stroke-width:3}
-.nm-tip,.nm-say{font-size:14px;text-align:center;color:#4b5563;margin:10px 0}
-.nm-say{color:#b45309;font-weight:700}
-.nm-say:empty{display:none}
+#nm-pitch{display:block;margin:0 auto;width:100%;border-radius:10px;background:#1b5e20;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.nm-tap{cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
+.nm-tap:focus-visible{stroke:#ffeb3b;stroke-width:4}
+.nm-danger{animation:nmdanger .8s ease-in-out infinite alternate}
+@keyframes nmdanger{to{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.nm-danger{animation:none}}
+.nm-tip{font-size:14px;line-height:1.35;text-align:center;color:#4b5563;margin:10px 0;min-height:38px}
+.nm-tip b{color:#15803d}
+.nm-rules{list-style:none;margin:0 4px 16px;padding:0;font-size:13px;line-height:1.45;color:#4b5563}
+.nm-rules li{margin-bottom:4px}
+.nm-move[aria-pressed="true"]{background:#15803d;color:#fff}
+.nm-small{margin-top:8px}
+.nm-small .nm-btn{min-height:44px;font-size:14px;background:none;box-shadow:none;color:#15803d}
+.nm-moves{margin:16px 4px 0;padding-left:24px;font-size:14px;line-height:1.6}
+.nm-moves li.red{counter-increment:list-item 0;list-style:none;margin-left:0;color:#b91c1c}
+.nm-moves:empty{display:none}
 .nm-row{display:flex;gap:8px;flex-wrap:wrap}
 .nm-btn{flex:1 1 auto;min-height:46px;padding:8px 12px;border:0;border-radius:12px;background:#fff;color:#111827;font:inherit;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.1)}
 .nm-btn.main{background:#15803d;color:#fff}
@@ -408,9 +419,11 @@ html.dark .guide-footer{color:#9ca3af}
 .nm-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 html.dark #app-move{background:#000;color:#f5f5f7}
 html.dark :is(.nm-item,.nm-result){background:#1c1c1e;box-shadow:none}
-html.dark :is(.nm-intro,.nm-tip,.nm-item-text small){color:#9ca3af}
-html.dark .nm-say{color:#fbbf24}
-html.dark .nm-btn:not(.main){background:#2c2c2e;color:#f5f5f7;box-shadow:none}
+html.dark :is(.nm-intro,.nm-rules,.nm-tip,.nm-item-text small){color:#9ca3af}
+html.dark .nm-btn:not(.main,[aria-pressed="true"]){background:#2c2c2e;color:#f5f5f7;box-shadow:none}
+html.dark .nm-small .nm-btn{background:none!important;color:#4ade80!important}
+html.dark .nm-tip b{color:#4ade80}
+html.dark .nm-moves li.red{color:#f87171}
 html.dark .nm-result p{color:#d1d5db}
 html.dark .nm-result li.ok{color:#f5f5f7}
 html.dark .nm-stars i:not(.on){color:#48484a}
@@ -628,7 +641,7 @@ html[data-wallpaper] .home-body .tod-label{color:#fbbf24}
     <div class="app-grid">
       <button class="app-btn" id="nm-open" onclick="showNextMove()" hidden>
         <span class="btn-icon" style="background:#15803d"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.5"/><path d="M8 16c5-1 2-8 9-9"/><path d="m14 4 4 3-3 4"/></svg></span>
-        <div class="btn-text"><h3>Next Move</h3><p>Plan the play, then watch the other team react</p></div>
+        <div class="btn-text"><h3>Next Move</h3><p>Chess for football: you move, then the reds move</p></div>
       </button>
       <button class="app-btn btn-quiz" onclick="showQuiz()">
         <span class="btn-icon" style="background:#d97706"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg></span>
@@ -2645,25 +2658,34 @@ html[data-wallpaper] .home-body .tod-label{color:#fbbf24}
     <div style="width:44px"></div>
   </div>
   <div class="nm-body" id="nm-list">
-    <p class="nm-intro">Plan what your team does next, press Play and see how the reds react. There&rsquo;s more than one right answer!</p>
+    <p class="nm-intro">Like chess, but football! You move, then the reds move.</p>
+    <ul class="nm-rules">
+      <li><b>Your turn:</b> one run if you want it (up to 2 squares), then pass, dribble 1 square or shoot.</li>
+      <li><b>Watch out:</b> a red right next to the ball wins it. On the diagonal, you&rsquo;re safe.</li>
+      <li><b>Passes:</b> a red in the way cuts it out.</li>
+    </ul>
     <div id="nm-items"></div>
   </div>
   <div class="nm-body" id="nm-game" hidden>
     <p class="nm-brief" id="nm-brief"></p>
-    <svg id="nm-pitch" viewBox="0 -5 200 250" role="group" aria-label="The pitch. You attack towards the top."></svg>
-    <p class="nm-say" id="nm-say" role="status"></p>
+    <svg id="nm-pitch" role="group" aria-label="The pitch, in squares. You attack towards the top."></svg>
     <div id="nm-controls">
-      <p class="nm-tip" id="nm-tip"></p>
+      <p class="nm-tip"><b id="nm-turn"></b> <span id="nm-tip" role="status"></span></p>
       <div class="nm-row">
-        <button type="button" class="nm-btn" id="nm-undo">Undo</button>
-        <button type="button" class="nm-btn" id="nm-clear">Clear</button>
+        <button type="button" class="nm-btn nm-move" id="nm-run">Run</button>
+        <button type="button" class="nm-btn nm-move" id="nm-pass">Pass</button>
+        <button type="button" class="nm-btn nm-move" id="nm-dribble">Dribble</button>
+        <button type="button" class="nm-btn nm-move" id="nm-shoot">Shoot</button>
+      </div>
+      <div class="nm-row nm-small">
+        <button type="button" class="nm-btn" id="nm-back-one">Take back</button>
+        <button type="button" class="nm-btn" id="nm-restart">Start again</button>
         <button type="button" class="nm-btn" id="nm-hint-btn">Hint</button>
-        <button type="button" class="nm-btn" id="nm-shoot">Shoot</button>
-        <button type="button" class="nm-btn main" id="nm-play">Play</button>
       </div>
       <p class="nm-hint" id="nm-hint" hidden></p>
     </div>
     <div class="nm-result" id="nm-result" role="status" hidden></div>
+    <ol class="nm-moves" id="nm-moves" aria-label="Moves so far"></ol>
   </div>
 </div>
 

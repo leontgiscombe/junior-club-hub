@@ -294,7 +294,7 @@ export default function HelpManual() {
           <p>
             <B>Training</B> on the tab bar opens the players&apos; own app: a tactical guide with pitch
             diagrams, a three-level quiz, weekly skill challenges and position guides. 5v5 and 7v7 teams also
-            have <B>Next Move</B>, a game where players plan passes and runs, then see how the other team reacts. You can also set
+            have <B>Next Move</B>, a game on squares like chess: the player makes a run and a pass, then the other team moves. You can also set
             up your child&apos;s own phone or tablet for it, which then opens only the Training Hub. If
             the coaches use a training plan, the <B>Up Next</B> tab shows what the next session is on.
           </p>
