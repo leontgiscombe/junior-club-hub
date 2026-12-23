@@ -131,7 +131,8 @@
     if (game.board.offside) orangeLine(G.offsideRow(game) * SQ);   // as it was when the turn began
     if (kick) {
       orangeLine(game.board.rows / 2 * SQ);
-      tx("RETREAT LINE", { x: 5, y: game.board.rows / 2 * SQ + 13, fill: "#fff", "font-size": 10, "font-family": "system-ui,sans-serif", "font-weight": 800 }, svg);
+      var wide = Object.keys(game.us).some(function (k) { return game.us[k][0] === 0 && game.us[k][1] === Math.floor(game.board.rows / 2); });
+      tx("RETREAT LINE", { x: wide ? SQ + 5 : 5, y: game.board.rows / 2 * SQ + 13, fill: "#fff", "font-size": 10, "font-family": "system-ui,sans-serif", "font-weight": 800 }, svg);
     }
     var at = game.us[game.ball], pressed = G.nextTo(game.reds, at) >= 0, p = mid(at);
     // who has the ball, in red if it's about to be won off them
