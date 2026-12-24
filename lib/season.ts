@@ -7,20 +7,12 @@
 // This lives apart from statsStorage/matchStorage because it works across both
 // (matchStorage already depends on statsStorage, so the orchestration cannot
 // sit in either without a cycle).
-import {
-  listPlayers,
-  writePlayers,
-  STAT_FIELDS,
-  type Player,
-} from "./statsStorage";
-import { clearMatches, listMatches, writeMatches, type Match } from "./matchStorage";
-import {
-  clearTraining,
-  listRecordedTraining,
-  writeTraining,
-  type TrainingSession,
-} from "./trainingStorage";
-import { getKv } from "./kv";
+import { kvCall } from "./access";
+import { parsePlayer, writePlayers, STATS_KEY, STAT_FIELDS, type Player } from "./statsStorage";
+import { MATCHES_KEY, parseMatch, writeMatches, type Match } from "./matchStorage";
+import { TRAINING_KEY, parseTraining, writeTraining, type TrainingSession } from "./trainingStorage";
+import { getKv, keyPrefix } from "./kv";
+import { requireTenant } from "./tenant";
 
 export interface ArchivedSeason {
   id: string;
@@ -50,9 +42,9 @@ function parseArchive(value: unknown): ArchivedSeason {
   // players only.
   return {
     ...a,
-    players: a.players ?? [],
-    matches: a.matches ?? [],
-    training: a.training ?? [],
+    players: (a.players ?? []).map(parsePlayer),
+    matches: (a.matches ?? []).map(parseMatch),
+    training: (a.training ?? []).map(parseTraining),
   };
 }
 
@@ -64,12 +56,6 @@ export async function getCurrentSeason(): Promise<string> {
   if (!kv) return defaultSeasonName();
   const stored = await kv.get<string>(CURRENT_SEASON_KEY);
   return typeof stored === "string" && stored.trim() ? stored : defaultSeasonName();
-}
-
-export async function setCurrentSeason(name: string): Promise<void> {
-  const kv = await getKv();
-  if (!kv) return;
-  await kv.set(CURRENT_SEASON_KEY, name);
 }
 
 export async function listArchives(): Promise<SeasonSummary[]> {
@@ -96,63 +82,84 @@ export async function getArchive(id: string): Promise<ArchivedSeason | null> {
   return value == null ? null : parseArchive(value);
 }
 
-async function snapshot(
-  name: string,
-  players: Player[],
-  matches: Match[],
-  training: TrainingSession[]
-) {
-  const kv = await getKv();
-  if (!kv) return null;
-  const archived: ArchivedSeason = {
-    id: crypto.randomUUID(),
-    name,
-    archivedAt: new Date().toISOString(),
-    players,
-    matches,
-    training,
-  };
-  await kv.hset(SEASONS_KEY, { [archived.id]: JSON.stringify(archived) });
-  return archived;
+// Closes the running season in one step, so nothing logged at the same moment
+// can fall between the copy and the reset: keeps it as an archive (if anything
+// was recorded), zeroes the tallies, empties the logs and changes the label.
+// Each record is already JSON, so the archive is put together from them as they are.
+//   KEYS  players, matches, training, archives, the current season's label
+//   ARGV  the label it's closing ("" when never set) and its name, the new
+//         label, the archive's id and time, "1" to zero the tallies, then the stat fields
+// Returns 1 archived, 0 nothing was recorded, -1 the season has moved on already.
+const CLOSE_SEASON = `
+if (redis.call('GET', KEYS[5]) or '') ~= ARGV[1] then return -1 end
+local players = redis.call('HVALS', KEYS[1])
+local matches = redis.call('HVALS', KEYS[2])
+local training = redis.call('HVALS', KEYS[3])
+local worked = #matches > 0 or #training > 0
+local reset = {}
+for _, stored in ipairs(players) do
+  local player = cjson.decode(stored)
+  for i = 7, #ARGV do
+    if (tonumber(player[ARGV[i]]) or 0) > 0 then worked = true end
+    player[ARGV[i]] = 0
+  end
+  reset[#reset + 1] = player
+end
+if worked then
+  redis.call('HSET', KEYS[4], ARGV[4], '{"id":' .. cjson.encode(ARGV[4]) .. ',"name":' .. cjson.encode(ARGV[2]) ..
+    ',"archivedAt":' .. cjson.encode(ARGV[5]) .. ',"players":[' .. table.concat(players, ',') ..
+    '],"matches":[' .. table.concat(matches, ',') .. '],"training":[' .. table.concat(training, ',') .. ']}')
+  if ARGV[6] == '1' then
+    for _, player in ipairs(reset) do redis.call('HSET', KEYS[1], player.id, cjson.encode(player)) end
+  end
+  redis.call('DEL', KEYS[2], KEYS[3])
+end
+redis.call('SET', KEYS[5], ARGV[3])
+return worked and 1 or 0
+`;
+
+async function closeSeason(prefix: string, next: string, resetTallies: boolean): Promise<"archived" | "nothing" | "moved-on"> {
+  const label = (await kvCall<string | null>(["GET", prefix + CURRENT_SEASON_KEY])) ?? "";
+  const result = await kvCall<number>([
+    "EVAL",
+    CLOSE_SEASON,
+    5,
+    ...[STATS_KEY, MATCHES_KEY, TRAINING_KEY, SEASONS_KEY, CURRENT_SEASON_KEY].map((k) => prefix + k),
+    label,
+    label.trim() ? label : defaultSeasonName(),
+    next,
+    crypto.randomUUID(),
+    new Date().toISOString(),
+    resetTallies ? "1" : "0",
+    ...STAT_FIELDS,
+  ]);
+  return result === 1 ? "archived" : result === 0 ? "nothing" : "moved-on";
 }
 
-function zeroed(players: Player[]): Player[] {
-  return players.map((player) => {
-    const reset = { ...player };
-    for (const field of STAT_FIELDS) reset[field] = 0;
-    return reset;
-  });
+/** The start of this club's keys, or null when storage isn't set up. */
+async function clubPrefix(): Promise<string | null> {
+  return (await getKv()) ? keyPrefix(await requireTenant()) : null;
 }
 
 /**
  * Snapshot the season just finished — squads, tallies and every game — then
  * zero the tallies, empty the match and training logs and switch to `newSeasonName`. The
- * squads themselves are kept, so nobody has to be re-entered.
- * Returns null if there was nothing to archive.
+ * squads themselves are kept, so nobody has to be re-entered. With nothing
+ * recorded there's nothing to keep, so only the label changes; that's also why
+ * a second tap on Archive doesn't make a second, empty archive.
+ * Returns null if storage isn't set up.
  */
-export async function archiveSeason(
-  newSeasonName: string
-): Promise<{ archived: ArchivedSeason; season: string } | null> {
-  const kv = await getKv();
-  if (!kv) return null;
-  const [players, matches, training] = await Promise.all([
-    listPlayers(),
-    listMatches(),
-    listRecordedTraining(),
-  ]);
-  if (players.length === 0 && matches.length === 0 && training.length === 0) {
-    return null;
-  }
-
-  const archived = await snapshot(await getCurrentSeason(), players, matches, training);
-  if (!archived) return null;
-
-  await writePlayers(zeroed(players));
-  await clearMatches();
-  await clearTraining();
-  await setCurrentSeason(newSeasonName);
-  return { archived, season: newSeasonName };
+export async function archiveSeason(newSeasonName: string): Promise<{ season: string } | null> {
+  const prefix = await clubPrefix();
+  if (prefix === null) return null;
+  // "moved-on": another tap (or coach) has just done this
+  await closeSeason(prefix, newSeasonName, true);
+  return { season: await getCurrentSeason() };
 }
+
+// one restore at a time: a second would archive the half-restored season
+const RESTORE_LOCK = "stats_season_restoring";
+const LOCK_SECONDS = 60;
 
 /**
  * Put an archived season back as the live one — the undo for an accidental
@@ -164,30 +171,24 @@ export async function archiveSeason(
  */
 export async function restoreSeason(
   id: string
-): Promise<{ season: string; restored: number } | null> {
+): Promise<{ season: string; restored: number } | "busy" | null> {
   const kv = await getKv();
-  if (!kv) return null;
-  const archive = await getArchive(id);
-  if (!archive) return null;
+  const prefix = await clubPrefix();
+  if (!kv || prefix === null) return null;
+  if (!(await kv.set(RESTORE_LOCK, 1, { nx: true, ex: LOCK_SECONDS }))) return "busy";
+  try {
+    const archive = await getArchive(id);
+    if (!archive) return null;
 
-  const [players, matches, training] = await Promise.all([
-    listPlayers(),
-    listMatches(),
-    listRecordedTraining(),
-  ]);
-  const hasWork =
-    matches.length > 0 ||
-    training.length > 0 ||
-    players.some((p) => STAT_FIELDS.some((field) => (p[field] ?? 0) > 0));
-  if (hasWork) await snapshot(await getCurrentSeason(), players, matches, training);
-
-  if (archive.players.length > 0) await writePlayers(archive.players);
-  await clearMatches();
-  if (archive.matches.length > 0) await writeMatches(archive.matches);
-  await clearTraining();
-  await writeTraining(archive.training);
-
-  await setCurrentSeason(archive.name);
-  await kv.hdel(SEASONS_KEY, id);
-  return { season: archive.name, restored: archive.players.length };
+    // the restored tallies go over the live ones; without any players in the
+    // archive, the live ones are left as they are
+    if ((await closeSeason(prefix, archive.name, false)) === "moved-on") return "busy";
+    await writePlayers(archive.players);
+    await writeMatches(archive.matches);
+    await writeTraining(archive.training);
+    await kv.hdel(SEASONS_KEY, id);
+    return { season: archive.name, restored: archive.players.length };
+  } finally {
+    await kv.del(RESTORE_LOCK).catch(() => {});
+  }
 }

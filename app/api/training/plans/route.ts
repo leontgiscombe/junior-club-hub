@@ -38,6 +38,7 @@ import { isTeam } from "@/lib/settings";
 import { atLimit, overLimit } from "@/lib/rateLimit";
 import { isTrainingDate } from "@/lib/trainingStorage";
 import { SEASON_PLANS } from "@/lib/builtInDrills";
+import { jsonBody } from "@/lib/body";
 
 export const runtime = "nodejs";
 
@@ -66,7 +67,7 @@ export async function POST(request: Request) {
   if (!(await isAuthorised(request))) {
     return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
   }
-  const body = await request.json().catch(() => ({}));
+  const body = await jsonBody(request);
   const ownerOnly = ["check-owner", "save-drill", "delete-drill", "add-file", "remove-file"].includes(body.action);
   if (ownerOnly && (await drillsNeedOwnerKey())) {
     // wrong owner passwords are counted, so it can't be guessed

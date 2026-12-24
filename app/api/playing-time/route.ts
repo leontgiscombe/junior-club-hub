@@ -11,6 +11,7 @@ import { getTenant } from "@/lib/tenant";
 import { squadOf } from "@/lib/fixtures";
 import { cleanPlayTime } from "@/lib/playingTime";
 import { deletePlayTime, getPlayTime, savePlayTime } from "@/lib/playingTimeStorage";
+import { jsonBody } from "@/lib/body";
 
 export const runtime = "nodejs";
 
@@ -33,7 +34,7 @@ export async function GET(request: Request) {
 export async function PUT(request: Request) {
   const me = await coach();
   if (!me) return bad("Only coaches can change playing time", 403);
-  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = (await jsonBody(request)) as Record<string, unknown>;
   const match = await getMatch(String(body.matchId ?? ""));
   if (!match) return bad("That game isn't in the fixtures any more", 404);
   const squad = new Set((await squadOf(match.team)).map((p) => p.id));

@@ -21,6 +21,7 @@ import {
   MAX_DRILL_UPLOADS,
   bandOf,
 } from "./trainingPlanTypes";
+import { changeClubField } from "./atomic";
 import { getKv } from "./kv";
 
 export { DRILL_KINDS };
@@ -184,8 +185,12 @@ export async function saveDrill(raw: Partial<Drill> & Record<string, unknown>): 
   const drill = cleanDrill({ ...raw, updatedAt: new Date().toISOString() });
   const kv = await getKv();
   // its photos and PDFs are changed only by addDrillUpload / removeDrillUpload
-  drill.uploads = (await storedDrill(drill.id))?.uploads ?? [];
-  if (kv) await kv.hset(DRILLS_KEY, { [drill.id]: JSON.stringify(drill) });
+  if (kv) {
+    await changeClubField(DRILLS_KEY, drill.id, (stored) => {
+      drill.uploads = drillFrom(drill.id, stored)?.uploads ?? [];
+      return JSON.stringify(drill);
+    });
+  }
   // an edited built-in drill keeps its files, as listDrills reads it back
   const builtIn = BUILT_IN_DRILLS.find((d) => d.id === drill.id);
   return builtIn ? { ...drill, files: builtIn.files, builtIn: true } : drill;
@@ -194,7 +199,10 @@ export async function saveDrill(raw: Partial<Drill> & Record<string, unknown>): 
 /** A drill as stored — or, for a built-in drill not yet edited, as it ships. */
 async function storedDrill(id: string): Promise<Drill | null> {
   const kv = await getKv();
-  const raw = kv ? await kv.hget<unknown>(DRILLS_KEY, id) : null;
+  return drillFrom(id, kv ? await kv.hget<unknown>(DRILLS_KEY, id) : null);
+}
+
+function drillFrom(id: string, raw: unknown): Drill | null {
   if (raw) return cleanDrill(parse(raw));
   const builtIn = BUILT_IN_DRILLS.find((d) => d.id === id);
   return builtIn ? { ...builtIn, uploads: builtIn.uploads ?? [] } : null;
@@ -204,6 +212,18 @@ const asListed = (drill: Drill): Drill => {
   const builtIn = BUILT_IN_DRILLS.find((d) => d.id === drill.id);
   return builtIn ? { ...drill, files: builtIn.files, builtIn: true } : drill;
 };
+
+/** Change a drill's list of photos and PDFs as it's stored now (lib/atomic.ts); null leaves it, as does a drill that's gone. */
+async function changeUploads(drillId: string, change: (uploads: DrillUpload[]) => DrillUpload[] | null): Promise<Drill | null> {
+  const done: { drill: Drill | null } = { drill: null };
+  await changeClubField(DRILLS_KEY, drillId, (stored) => {
+    const drill = drillFrom(drillId, stored);
+    const uploads = drill && change(drill.uploads);
+    done.drill = drill && uploads ? { ...drill, files: [], builtIn: false, uploads, updatedAt: new Date().toISOString() } : null;
+    return done.drill ? JSON.stringify(done.drill) : undefined;
+  });
+  return done.drill;
+}
 
 /**
  * Add a photo or PDF to a drill. `data` is the file, base64; it has been
@@ -222,8 +242,12 @@ export async function addDrillUpload(
   }
   const upload: DrillUpload = { id: crypto.randomUUID(), label: text(file.label, 80) || "File", type: file.type };
   await kv.hset(FILES_KEY, { [`${drillId}:${upload.id}`]: JSON.stringify({ mime: file.mime, data: file.data }) });
-  const saved: Drill = { ...drill, files: [], builtIn: false, uploads: [...drill.uploads, upload], updatedAt: new Date().toISOString() };
-  await kv.hset(DRILLS_KEY, { [drillId]: JSON.stringify(saved) });
+  const saved = await changeUploads(drillId, (uploads) => (uploads.length < MAX_DRILL_UPLOADS ? [...uploads, upload] : null));
+  if (!saved) {
+    // the drill went, or filled up, while the file was being stored
+    await kv.hdel(FILES_KEY, `${drillId}:${upload.id}`);
+    throw new Error("That didn't save — refresh and try again");
+  }
   return asListed(saved);
 }
 
@@ -231,11 +255,9 @@ export async function addDrillUpload(
 export async function removeDrillUpload(drillId: string, uploadId: string): Promise<Drill> {
   const kv = await getKv();
   if (!kv) throw new Error("Storage isn't set up");
-  const drill = await storedDrill(drillId);
-  if (!drill) throw new Error("That drill isn't in the library");
+  const saved = await changeUploads(drillId, (uploads) => uploads.filter((u) => u.id !== uploadId));
+  if (!saved) throw new Error("That drill isn't in the library");
   await kv.hdel(FILES_KEY, `${drillId}:${uploadId}`);
-  const saved: Drill = { ...drill, files: [], builtIn: false, uploads: drill.uploads.filter((u) => u.id !== uploadId), updatedAt: new Date().toISOString() };
-  await kv.hset(DRILLS_KEY, { [drillId]: JSON.stringify(saved) });
   return asListed(saved);
 }
 
@@ -261,19 +283,24 @@ export async function deleteDrill(id: string): Promise<TrainingPlan[]> {
   const uploads = (await storedDrill(id))?.uploads ?? [];
   if (uploads.length) await kv.hdel(FILES_KEY, ...uploads.map((u) => `${id}:${u.id}`));
   await kv.hdel(DRILLS_KEY, id);
-  const plans = await listPlans();
-  const changed: Record<string, string> = {};
-  for (const plan of plans) {
-    if (!plan.weeks.some((w) => w.drillIds.includes(id))) continue;
-    plan.weeks = plan.weeks.map((w) => ({
-      ...w,
-      drillIds: w.drillIds.filter((d) => d !== id),
+  for (const { team } of (await listPlans()).filter((p) => p.weeks.some((w) => w.drillIds.includes(id)))) {
+    await changePlan(team, (plan) => ({
+      ...plan,
+      weeks: plan.weeks.map((w) => ({ ...w, drillIds: w.drillIds.filter((d) => d !== id) })),
+      updatedAt: new Date().toISOString(),
     }));
-    plan.updatedAt = new Date().toISOString();
-    changed[plan.team] = JSON.stringify(plan);
   }
-  if (Object.keys(changed).length > 0) await kv.hset(PLANS_KEY, changed);
-  return plans;
+  return listPlans();
+}
+
+/** Change a team's plan as it's stored now (lib/atomic.ts); null leaves it. The plan saved, or null. */
+async function changePlan(team: string, change: (plan: TrainingPlan) => TrainingPlan | null): Promise<TrainingPlan | null> {
+  const done: { plan: TrainingPlan | null } = { plan: null };
+  await changeClubField(PLANS_KEY, team, (stored) => {
+    done.plan = change(stored === null ? emptyPlan(team) : cleanPlan(team, parse(stored)));
+    return done.plan ? JSON.stringify(done.plan) : undefined;
+  });
+  return done.plan;
 }
 
 /** Replace a team's whole plan with the one sent from the page. */
@@ -281,19 +308,19 @@ export async function savePlan(
   team: string,
   raw: Partial<TrainingPlan>
 ): Promise<TrainingPlan> {
+  const weeks = (Array.isArray(raw.weeks) ? raw.weeks : []).filter((w) => w && typeof w === "object");
   // Ticks are kept from what's stored, not taken from the page: a coach saving
   // a plan they opened earlier mustn't undo ticks made since on another phone.
-  const stored = (await listPlans()).find((p) => p.team === team);
-  const ticks = new Map(stored?.weeks.map((w) => [w.id, w.doneIds]) ?? []);
-  const plan = cleanPlan(team, {
-    ...raw,
-    weeks: (raw.weeks ?? []).map((w) => ({ ...w, doneIds: ticks.get(w?.id) ?? [] })),
-    hiddenFromPlayers: stored?.hiddenFromPlayers ?? false,
-    updatedAt: new Date().toISOString(),
-  });
-  const kv = await getKv();
-  if (kv) await kv.hset(PLANS_KEY, { [team]: JSON.stringify(plan) });
-  return plan;
+  const merged = (stored: TrainingPlan) => {
+    const ticks = new Map(stored.weeks.map((w) => [w.id, w.doneIds]));
+    return cleanPlan(team, {
+      ...raw,
+      weeks: weeks.map((w) => ({ ...w, doneIds: ticks.get(w.id) ?? [] })),
+      hiddenFromPlayers: stored.hiddenFromPlayers,
+      updatedAt: new Date().toISOString(),
+    });
+  };
+  return (await changePlan(team, merged)) ?? merged(emptyPlan(team));
 }
 
 /**
@@ -306,23 +333,17 @@ export async function tickDrill(
   drillId: string,
   done: boolean
 ): Promise<TrainingPlan | null> {
-  const plan = (await listPlans()).find((p) => p.team === team);
-  const week = plan?.weeks.find((w) => w.id === weekId);
-  if (!plan || !week || !week.drillIds.includes(drillId)) return null;
-  week.doneIds = done
-    ? [...new Set([...week.doneIds, drillId])]
-    : week.doneIds.filter((id) => id !== drillId);
-  const kv = await getKv();
-  if (kv) await kv.hset(PLANS_KEY, { [team]: JSON.stringify(plan) });
-  return plan;
+  return changePlan(team, (plan) => {
+    const week = plan.weeks.find((w) => w.id === weekId);
+    if (!week || !week.drillIds.includes(drillId)) return null;
+    week.doneIds = done
+      ? [...new Set([...week.doneIds, drillId])]
+      : week.doneIds.filter((id) => id !== drillId);
+    return plan;
+  });
 }
 
 /** Show or hide the next session's topic and drills from a team's players and families. Saved straight away, like a tick. */
 export async function setHiddenFromPlayers(team: string, hidden: boolean): Promise<TrainingPlan | null> {
-  const plan = (await listPlans()).find((p) => p.team === team);
-  if (!plan) return null;
-  plan.hiddenFromPlayers = hidden;
-  const kv = await getKv();
-  if (kv) await kv.hset(PLANS_KEY, { [team]: JSON.stringify(plan) });
-  return plan;
+  return changePlan(team, (plan) => ({ ...plan, hiddenFromPlayers: hidden }));
 }

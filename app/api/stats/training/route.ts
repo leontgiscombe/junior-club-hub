@@ -13,9 +13,10 @@ import {
   setCancelled,
   type TrainingSession,
 } from "@/lib/trainingStorage";
-import { listPlayers } from "@/lib/statsStorage";
+import { getPlayer, listPlayers } from "@/lib/statsStorage";
 import { isCoach } from "@/lib/adminAuth";
 import { isTeam } from "@/lib/settings";
+import { jsonBody } from "@/lib/body";
 
 export const runtime = "nodejs";
 
@@ -37,7 +38,7 @@ export async function PATCH(request: Request) {
   if (!(await isAuthorised(request))) {
     return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
   }
-  const body = await request.json().catch(() => ({}));
+  const body = await jsonBody(request);
   const team = String(body.team ?? "");
   const date = String(body.date ?? "");
   if (!(await isTeam(team))) {
@@ -50,7 +51,11 @@ export async function PATCH(request: Request) {
   let session: TrainingSession;
   if (body.action === "set-best-trainer") {
     // "" clears the award
-    session = await setBestTrainer(team, date, String(body.playerId ?? ""));
+    const playerId = String(body.playerId ?? "");
+    if (playerId && !(await getPlayer(playerId))) {
+      return NextResponse.json({ error: "That player isn't in the squad any more — refresh and try again" }, { status: 400 });
+    }
+    session = await setBestTrainer(team, date, playerId);
   } else if (body.action === "set-cancelled") {
     session = await setCancelled(team, date, Boolean(body.cancelled));
   } else {

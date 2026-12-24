@@ -16,6 +16,7 @@ import {
   listKitRequests,
 } from "@/lib/kitRequests";
 import { notifyKitRequest } from "@/lib/notify";
+import { jsonBody } from "@/lib/body";
 
 export const runtime = "nodejs";
 
@@ -43,9 +44,10 @@ export async function POST(request: Request) {
   const club = await getClub();
   if (!club.features.kitSizes) return NextResponse.json({ error: "Kit isn't being handled through the hub" }, { status: 404 });
 
-  const body = await request.json().catch(() => ({}));
+  const body = await jsonBody(request);
   // a basket of { childId, item, size, quantity } — or, from before baskets, one item on its own
   const lines: Record<string, unknown>[] = Array.isArray(body.items) ? body.items.slice(0, MAX_BASKET + 1) : [body];
+  if (lines.some((line) => !line || typeof line !== "object")) return NextResponse.json({ error: "Choose an item" }, { status: 400 });
   if (!lines.length) return NextResponse.json({ error: "Your basket is empty" }, { status: 400 });
   if (lines.length > MAX_BASKET) return NextResponse.json({ error: `Up to ${MAX_BASKET} items in one go, please` }, { status: 400 });
   const note = typeof body.note === "string" ? body.note.trim().slice(0, 200) : "";

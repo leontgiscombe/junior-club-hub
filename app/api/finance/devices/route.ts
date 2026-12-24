@@ -26,6 +26,7 @@ import {
 import { getPasskey, listPasskeys, relyingParty } from "@/lib/passkeys";
 import { getClub, isTeam } from "@/lib/settings";
 import { requireTenant } from "@/lib/tenant";
+import { jsonBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 
@@ -62,7 +63,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await jsonBody(req)) as Record<string, unknown> | null;
   const ctx = await context(body?.team);
   if ("error" in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status });
   const { tenant, user, team } = ctx;

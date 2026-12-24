@@ -14,6 +14,7 @@ import {
   financeKeys,
   redis,
 } from "@/lib/financeStorage";
+import { jsonBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 
@@ -73,7 +74,7 @@ async function put(req: NextRequest) {
   const id = await team(req);
   if (!id) return NextResponse.json({ error: "unknown team" }, { status: 400 });
   if (!financeConfigured()) return NextResponse.json({ error: "storage not configured" }, { status: 503 });
-  const body = (await req.json().catch(() => null)) as Body | null;
+  const body = (await jsonBody(req)) as Body | null;
   if (!body?.blob || typeof body.blob.ct !== "string" || typeof body.blob.iv !== "string") {
     return NextResponse.json({ error: "bad body" }, { status: 400 });
   }

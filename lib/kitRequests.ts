@@ -1,6 +1,7 @@
 // Kit asked for during the season — a new shirt, a rain jacket — by a signed-in
 // parent or player, for their coaches to sort out (Kit Responses). Kept in the
 // club's store as a hash of id -> request. Server only.
+import { changeClubField } from "./atomic";
 import { getKv } from "./kv";
 import type { KitItem } from "./kitItems";
 import { childrenOf, type Person } from "./access";
@@ -43,29 +44,27 @@ export async function addKitRequest(data: Omit<KitRequest, "id" | "createdAt">):
   return request;
 }
 
-async function find(id: string): Promise<KitRequest | null> {
-  return (await listKitRequests()).find((r) => r.id === id) ?? null;
-}
-
 /** Mark a request sorted (or not). */
 export async function setKitRequestDone(id: string, done: boolean): Promise<KitRequest | null> {
-  const kv = await getKv();
-  const request = await find(id);
-  if (!kv || !request) return null;
-  if (done) request.doneAt = new Date().toISOString();
-  else delete request.doneAt;
-  await kv.hset(KEY, { [id]: JSON.stringify(request) });
-  return request;
+  const saved: { request: KitRequest | null } = { request: null };
+  await changeClubField(KEY, id, (stored) => {
+    if (stored === null) return undefined;
+    const request = JSON.parse(stored) as KitRequest;
+    if (done) request.doneAt = new Date().toISOString();
+    else delete request.doneAt;
+    saved.request = request;
+    return JSON.stringify(request);
+  });
+  return saved.request;
 }
 
 /** Remove a request; with `userId`, only if it's theirs and still waiting (a family taking theirs back). */
 export async function deleteKitRequest(id: string, userId?: string): Promise<boolean> {
-  const kv = await getKv();
-  const request = await find(id);
-  if (!kv || !request) return false;
-  if (userId && (request.userId !== userId || request.doneAt)) return false;
-  await kv.hdel(KEY, id);
-  return true;
+  return changeClubField(KEY, id, (stored) => {
+    if (stored === null) return undefined;
+    const request = JSON.parse(stored) as KitRequest;
+    return userId && (request.userId !== userId || request.doneAt) ? undefined : null;
+  });
 }
 
 /** Who a signed-in person can ask for kit for: their children with a team, or themselves (a player). */

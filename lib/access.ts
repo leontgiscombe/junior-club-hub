@@ -198,13 +198,18 @@ const parse = <T,>(v: unknown): T | null => {
 
 /** The club's access settings: read once while a page is drawn (the layout and the page both ask); API routes read them each time. */
 export const readAccess = cache(async (tenant: string): Promise<Access> => {
-  const a = parse<Partial<Access>>(await kvCall(["GET", accessKey(tenant)]));
+  return parseAccess(await kvCall(["GET", accessKey(tenant)]));
+});
+
+/** The club's access settings, from how they're stored. */
+export function parseAccess(stored: unknown): Access {
+  const a = parse<Partial<Access>>(stored);
   return {
     private: a?.private === true,
     code: typeof a?.code === "string" ? a.code : null,
     ...(a?.passwordOff === true ? { passwordOff: true } : {}),
   };
-});
+}
 
 export async function readMember(tenant: string, token: string): Promise<Member | null> {
   if (!token) return null;

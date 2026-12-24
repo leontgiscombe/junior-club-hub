@@ -7,7 +7,8 @@
 // removing it takes that credit back. That keeps one set of totals behind the
 // stats tracker, the awards, the CSV exports and the presentation, while the
 // match log adds the per-game detail on top.
-import { adjustPlayerStat } from "./statsStorage";
+import { STATS_KEY } from "./statsStorage";
+import { changeClubField, type TallyChange } from "./atomic";
 import type { FaFixture } from "./faFullTime";
 import { getKv } from "./kv";
 
@@ -132,9 +133,10 @@ export const AWARD_STAT = {
 export type AwardField = keyof typeof AWARD_STAT;
 
 
-const KEY = "matches";
+export const MATCHES_KEY = "matches";
+const KEY = MATCHES_KEY;
 
-function parse(value: unknown): Match {
+export function parseMatch(value: unknown): Match {
   const m = typeof value === "string" ? (JSON.parse(value) as Match) : (value as Match);
   // Tolerate games logged before the awards existed.
   const goals = m.goals ?? [];
@@ -185,7 +187,7 @@ async function read(id: string): Promise<Match | null> {
   const kv = await getKv();
   if (!kv) return null;
   const value = await kv.hget<unknown>(KEY, id);
-  return value == null ? null : parse(value);
+  return value == null ? null : parseMatch(value);
 }
 
 async function write(match: Match): Promise<void> {
@@ -194,12 +196,62 @@ async function write(match: Match): Promise<void> {
   await kv.hset(KEY, { [match.id]: JSON.stringify(match) });
 }
 
+/** What a game gives its players' season tallies: goals, assists, awards and appearances. */
+function creditsOf(match: Match | null): TallyChange[] {
+  if (!match) return [];
+  return [
+    ...match.goals.flatMap((g) => [
+      // a goal with no scorer recorded counts towards the score but credits nobody
+      { playerId: g.scorerId, stat: "goals", delta: 1 },
+      { playerId: g.assistId, stat: "assists", delta: 1 },
+    ]),
+    ...(Object.keys(AWARD_STAT) as AwardField[]).map((f) => ({ playerId: match[f], stat: AWARD_STAT[f], delta: 1 })),
+    ...match.appearanceIds.map((playerId) => ({ playerId, stat: "appearances", delta: 1 })),
+  ].filter((c) => c.playerId);
+}
+
+/** The tallies to move when a game goes from `before` to `after` (null: deleted). */
+function tallyChanges(before: Match, after: Match | null): TallyChange[] {
+  const sums = new Map<string, TallyChange>();
+  for (const [match, sign] of [[before, -1], [after, 1]] as const) {
+    for (const c of creditsOf(match)) {
+      const k = `${c.playerId}|${c.stat}`;
+      const sum = sums.get(k) ?? { ...c, delta: 0 };
+      sum.delta += sign * c.delta;
+      sums.set(k, sum);
+    }
+  }
+  return [...sums.values()].filter((c) => c.delta !== 0);
+}
+
+/**
+ * Change a game as it's stored now, with its players' tallies in the same
+ * step, so the two always agree and nobody else's change to it is lost
+ * (lib/atomic.ts). `change` returns false to leave the game as it is. The game
+ * as it ended up, or null if there's no such game.
+ */
+async function edit(id: string, change: (match: Match) => void | false): Promise<Match | null> {
+  const done: { match: Match | null } = { match: null };
+  await changeClubField(
+    KEY,
+    id,
+    (stored) => {
+      done.match = stored === null ? null : parseMatch(stored);
+      if (!done.match) return undefined;
+      if (change(done.match) === false) return undefined;
+      return { value: JSON.stringify(done.match), tallies: tallyChanges(parseMatch(stored), done.match) };
+    },
+    STATS_KEY,
+  );
+  return done.match;
+}
+
 export async function listMatches(): Promise<Match[]> {
   const kv = await getKv();
   if (!kv) return [];
   const all = await kv.hgetall<Record<string, unknown>>(KEY);
   if (!all) return [];
-  return Object.values(all).map(parse);
+  return Object.values(all).map(parseMatch);
 }
 
 /** Write a batch of games in one go (used when restoring a season). */
@@ -209,13 +261,6 @@ export async function writeMatches(matches: Match[]): Promise<void> {
   const batch: Record<string, string> = {};
   for (const match of matches) batch[match.id] = JSON.stringify(match);
   await kv.hset(KEY, batch);
-}
-
-/** Empty the match log — the season archive keeps the games it removes. */
-export async function clearMatches(): Promise<void> {
-  const kv = await getKv();
-  if (!kv) return;
-  await kv.del(KEY);
 }
 
 export async function addMatch(
@@ -284,8 +329,7 @@ export async function updateMatch(
   matchId: string,
   details: Partial<MatchDetails>
 ): Promise<Match | null> {
-  const match = await read(matchId);
-  if (!match) return null;
+  return edit(matchId, (match) => {
   const dateBefore = match.date;
   if (typeof details.opponent === "string" && details.opponent.trim()) {
     match.opponent = details.opponent.trim();
@@ -315,15 +359,7 @@ export async function updateMatch(
   }
   // a league game is neither a friendly nor a cup game
   if (!match.friendly) match.cup = false;
-  await write(match);
-  return match;
-}
-
-// Credit (or, with -1, un-credit) a goal's scorer and assister. A goal with no
-// scorer recorded counts towards the score but credits nobody.
-async function creditGoal(goal: GoalEvent, delta: number) {
-  if (goal.scorerId) await adjustPlayerStat(goal.scorerId, "goals", delta);
-  if (goal.assistId) await adjustPlayerStat(goal.assistId, "assists", delta);
+  });
 }
 
 export async function addGoal(
@@ -331,15 +367,12 @@ export async function addGoal(
   scorerId: string,
   assistId: string
 ): Promise<Match | null> {
-  const match = await read(matchId);
-  if (!match) return null;
   const goal: GoalEvent = { id: crypto.randomUUID(), scorerId, assistId };
-  match.goals.push(goal);
-  // Logging the first goal of a 1–0 makes the score final.
-  match.resultLogged = true;
-  await write(match);
-  await creditGoal(goal, 1);
-  return match;
+  return edit(matchId, (match) => {
+    match.goals.push(goal);
+    // Logging the first goal of a 1–0 makes the score final.
+    match.resultLogged = true;
+  });
 }
 
 /**
@@ -357,37 +390,33 @@ export async function setOurGoals(
   matchId: string,
   ourGoals: number
 ): Promise<Match | "below-credited" | null> {
-  const match = await read(matchId);
-  if (!match) return null;
   const target = clamp(ourGoals);
-  const credited = match.goals.filter((g) => g.scorerId);
-  if (target < credited.length) return "below-credited";
+  let below = false;
+  const match = await edit(matchId, (m) => {
+    const credited = m.goals.filter((g) => g.scorerId);
+    below = target < credited.length;
+    if (below) return false;
 
-  const unknown = match.goals.filter((g) => !g.scorerId);
-  const wanted = target - credited.length;
+    const unknown = m.goals.filter((g) => !g.scorerId);
+    const wanted = target - credited.length;
 
-  for (let i = unknown.length; i < wanted; i++) {
-    match.goals.push({ id: crypto.randomUUID(), scorerId: "", assistId: "" });
-  }
-  if (unknown.length > wanted) {
-    const dropping = new Set(unknown.slice(wanted).map((g) => g.id));
-    match.goals = match.goals.filter((g) => !dropping.has(g.id));
-  }
-
-  match.resultLogged = true;
-  await write(match);
-  return match;
+    for (let i = unknown.length; i < wanted; i++) {
+      m.goals.push({ id: crypto.randomUUID(), scorerId: "", assistId: "" });
+    }
+    if (unknown.length > wanted) {
+      const dropping = new Set(unknown.slice(wanted).map((g) => g.id));
+      m.goals = m.goals.filter((g) => !dropping.has(g.id));
+    }
+    m.resultLogged = true;
+  });
+  return match && below ? "below-credited" : match;
 }
 
 export async function removeGoal(matchId: string, goalId: string): Promise<Match | null> {
-  const match = await read(matchId);
-  if (!match) return null;
-  const goal = match.goals.find((g) => g.id === goalId);
-  if (!goal) return match;
-  match.goals = match.goals.filter((g) => g.id !== goalId);
-  await write(match);
-  await creditGoal(goal, -1);
-  return match;
+  return edit(matchId, (match) => {
+    if (!match.goals.some((g) => g.id === goalId)) return false;
+    match.goals = match.goals.filter((g) => g.id !== goalId);
+  });
 }
 
 /**
@@ -400,30 +429,20 @@ export async function setAward(
   field: AwardField,
   playerId: string
 ): Promise<Match | null> {
-  const match = await read(matchId);
-  if (!match) return null;
-  const previous = match[field] ?? "";
-  if (previous === playerId) return match;
-
-  const stat = AWARD_STAT[field];
-  if (previous) await adjustPlayerStat(previous, stat, -1);
-  if (playerId) await adjustPlayerStat(playerId, stat, 1);
-
-  match[field] = playerId;
-  await write(match);
-  return match;
+  return edit(matchId, (match) => {
+    if (match[field] === playerId) return false;
+    match[field] = playerId;
+  });
 }
 
 export async function setOpponentGoals(
   matchId: string,
   opponentGoals: number
 ): Promise<Match | null> {
-  const match = await read(matchId);
-  if (!match) return null;
-  match.opponentGoals = clamp(opponentGoals);
-  match.resultLogged = true;
-  await write(match);
-  return match;
+  return edit(matchId, (match) => {
+    match.opponentGoals = clamp(opponentGoals);
+    match.resultLogged = true;
+  });
 }
 
 /**
@@ -435,21 +454,9 @@ export async function setAppearances(
   matchId: string,
   playerIds: string[]
 ): Promise<Match | null> {
-  const match = await read(matchId);
-  if (!match) return null;
-  const before = new Set(match.appearanceIds ?? []);
-  const after = new Set(playerIds);
-
-  for (const id of before) {
-    if (!after.has(id)) await adjustPlayerStat(id, "appearances", -1);
-  }
-  for (const id of after) {
-    if (!before.has(id)) await adjustPlayerStat(id, "appearances", 1);
-  }
-
-  match.appearanceIds = [...after];
-  await write(match);
-  return match;
+  return edit(matchId, (match) => {
+    match.appearanceIds = [...new Set(playerIds)];
+  });
 }
 
 /** Who is filming a home game (see lib/cameraHolders.ts); "" clears it. */
@@ -457,11 +464,9 @@ export async function setCameraHolder(
   matchId: string,
   holder: string
 ): Promise<Match | null> {
-  const match = await read(matchId);
-  if (!match) return null;
-  match.cameraHolder = holder;
-  await write(match);
-  return match;
+  return edit(matchId, (match) => {
+    match.cameraHolder = holder;
+  });
 }
 
 /** Whether a home game's footage has reached the cloud. */
@@ -469,20 +474,16 @@ export async function setFootageUploaded(
   matchId: string,
   uploaded: boolean
 ): Promise<Match | null> {
-  const match = await read(matchId);
-  if (!match) return null;
-  match.footageUploaded = uploaded;
-  await write(match);
-  return match;
+  return edit(matchId, (match) => {
+    match.footageUploaded = uploaded;
+  });
 }
 
 /** Mark a game's score as final — used to confirm a genuine 0–0. */
 export async function confirmResult(matchId: string): Promise<Match | null> {
-  const match = await read(matchId);
-  if (!match) return null;
-  match.resultLogged = true;
-  await write(match);
-  return match;
+  return edit(matchId, (match) => {
+    match.resultLogged = true;
+  });
 }
 
 /**
@@ -491,12 +492,13 @@ export async function confirmResult(matchId: string): Promise<Match | null> {
  * result. Null if there's no such game; "logged" if it has one.
  */
 export async function setCalledOff(matchId: string, calledOff: CalledOff): Promise<Match | null | "logged"> {
-  const match = await read(matchId);
-  if (!match) return null;
-  if (calledOff && anythingLogged(match)) return "logged";
-  match.calledOff = calledOff;
-  await write(match);
-  return match;
+  let logged = false;
+  const match = await edit(matchId, (m) => {
+    logged = !!calledOff && anythingLogged(m);
+    if (logged) return false;
+    m.calledOff = calledOff;
+  });
+  return match && logged ? "logged" : match;
 }
 
 // Deleting a match takes back everything it credited — goals, assists, the
@@ -504,16 +506,13 @@ export async function setCalledOff(matchId: string, calledOff: CalledOff): Promi
 export async function deleteMatch(id: string): Promise<boolean> {
   const kv = await getKv();
   if (!kv) return false;
-  const match = await read(id);
-  if (!match) return false;
-  for (const goal of match.goals) await creditGoal(goal, -1);
-  for (const field of Object.keys(AWARD_STAT) as AwardField[]) {
-    if (match[field]) await adjustPlayerStat(match[field], AWARD_STAT[field], -1);
-  }
-  for (const id of match.appearanceIds ?? []) {
-    await adjustPlayerStat(id, "appearances", -1);
-  }
-  await kv.hdel(KEY, id);
+  const removed = await changeClubField(
+    KEY,
+    id,
+    (stored) => (stored === null ? undefined : { value: null, tallies: tallyChanges(parseMatch(stored), null) }),
+    STATS_KEY,
+  );
+  if (!removed) return false;
   // and the families' answers to it (lib/fixtures.ts)
   await kv.del(`fixture_responses:${id}`);
   return true;
@@ -576,16 +575,22 @@ export async function syncFaFixtures(
         existing.faId !== f.faId ||
         (Object.keys(want) as (keyof typeof details)[]).some((k) => existing[k] !== want[k]);
       if (!changed) continue;
-      // a postponed game Full-Time has given a new date is back on
-      if (existing.calledOff === "postponed" && existing.date !== f.date) existing.calledOff = "";
-      const shifted = existing.date !== f.date || (!!f.time && existing.time !== f.time);
-      // switched to the other side's ground: the old ground no longer applies
-      if (existing.home !== f.home && !existing.sentAt) Object.assign(existing, { venue: "", address: "" });
-      // a kick-off moved takes the meet time with it (meet 30 minutes before stays 30 minutes before)
-      const meetTime = existing.meetTime && existing.time && f.time && existing.time !== f.time ? shiftTime(existing.meetTime, minutes(f.time) - minutes(existing.time)) : existing.meetTime;
-      Object.assign(existing, want, { faId: f.faId, meetTime });
+      let shifted = false;
+      // changed on the game as it is now, so a score going in meanwhile is kept
+      const now = await edit(existing.id, (game) => {
+        // a postponed game Full-Time has given a new date is back on
+        if (game.calledOff === "postponed" && game.date !== f.date) game.calledOff = "";
+        shifted = game.date !== f.date || (!!f.time && game.time !== f.time);
+        // switched to the other side's ground: the old ground no longer applies
+        if (game.home !== f.home && !game.sentAt) Object.assign(game, { venue: "", address: "" });
+        // a kick-off moved takes the meet time with it (meet 30 minutes before stays 30 minutes before)
+        const meetTime = game.meetTime && game.time && f.time && game.time !== f.time ? shiftTime(game.meetTime, minutes(f.time) - minutes(game.time)) : game.meetTime;
+        Object.assign(game, want, { faId: f.faId, meetTime });
+      });
+      // deleted while this ran
+      if (!now) continue;
+      Object.assign(existing, now);
       if (shifted && existing.sentAt && !existing.resultLogged && existing.calledOff !== "cancelled") moved.push(existing);
-      await write(existing);
       updated++;
     } else {
       const ground = f.home && lastHome ? { venue: lastHome.venue, address: lastHome.address } : {};
@@ -607,7 +612,9 @@ export async function syncFaFixtures(
       if (missing) gone++;
       if (m.faGone !== missing) {
         m.faGone = missing;
-        await write(m);
+        await edit(m.id, (game) => {
+          game.faGone = missing;
+        });
       }
     }
   }
@@ -616,20 +623,16 @@ export async function syncFaFixtures(
 
 /** Save a game's line-up (null clears it). Coaches only — the route checks. */
 export async function setLineup(matchId: string, lineup: Lineup | null): Promise<Match | null> {
-  const match = await read(matchId);
-  if (!match) return null;
-  match.lineup = lineup;
-  await write(match);
-  return match;
+  return edit(matchId, (match) => {
+    match.lineup = lineup;
+  });
 }
 
 /** Note that the coaches have sent a game to the team's families. */
 export async function markSent(matchId: string): Promise<Match | null> {
-  const match = await read(matchId);
-  if (!match) return null;
-  match.sentAt = new Date().toISOString();
-  await write(match);
-  return match;
+  return edit(matchId, (match) => {
+    match.sentAt = new Date().toISOString();
+  });
 }
 
 /** One game, by id. */
@@ -637,8 +640,7 @@ export const getMatch = read;
 
 /** Note that a game's automatic reminder has gone. */
 export async function markAutoReminded(matchId: string): Promise<void> {
-  const match = await read(matchId);
-  if (!match) return;
-  match.autoRemindedAt = new Date().toISOString();
-  await write(match);
+  await edit(matchId, (match) => {
+    match.autoRemindedAt = new Date().toISOString();
+  });
 }

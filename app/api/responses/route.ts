@@ -7,6 +7,7 @@ import { deleteKitRequest, listKitRequests, setKitRequestDone, type KitRequest }
 import { notifyKitDone } from "@/lib/notify";
 import { getTenant } from "@/lib/tenant";
 import { currentPerson } from "@/lib/people";
+import { jsonBody } from "@/lib/body";
 
 export const runtime = "nodejs";
 
@@ -52,7 +53,7 @@ export async function PATCH(request: Request) {
   if (!(await isAuthorised(request))) {
     return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
   }
-  const body = await request.json().catch(() => ({}));
+  const body = await jsonBody(request);
   const id = String(body.requestId ?? "");
   if (body.remove === true) {
     return (await deleteKitRequest(id))

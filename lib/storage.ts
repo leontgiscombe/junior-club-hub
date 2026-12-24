@@ -41,7 +41,13 @@ export async function getSubmissions(team: string): Promise<Submission[]> {
   const kv = await getKv();
   if (!kv) return [];
   const items = await kv.lrange<string>(keyFor(team), 0, -1);
-  return items.map((item) => (typeof item === "string" ? JSON.parse(item) : item));
+  return items.map((item) => readable(typeof item === "string" ? JSON.parse(item) : item));
+}
+
+/** A form as the pages can show it: one saved before sizes were checked might not be all text. */
+function readable(s: Submission): Submission {
+  const text = (v: unknown) => (typeof v === "string" ? v.slice(0, 60) : "");
+  return { ...s, childName: text(s.childName), shirtSize: text(s.shirtSize), shortsSize: text(s.shortsSize), socksSize: text(s.socksSize) };
 }
 
 export async function deleteSubmission(team: string, id: string): Promise<void> {

@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { revenueCatConfigured, syncClubBilling, tenantOf } from "@/lib/revenuecat";
 import { getTenantRecord } from "@/lib/tenants";
+import { jsonBody } from "@/lib/body";
 
 export const runtime = "nodejs";
 
@@ -22,7 +23,7 @@ function authorised(header: string | null): boolean {
 export async function POST(req: Request) {
   if (!authorised(req.headers.get("authorization"))) return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
   if (!revenueCatConfigured()) return NextResponse.json({ error: "RevenueCat isn't set up" }, { status: 503 });
-  const event = ((await req.json().catch(() => null)) as { event?: Record<string, unknown> } | null)?.event ?? {};
+  const event = ((await jsonBody(req)) as { event?: Record<string, unknown> } | null)?.event ?? {};
   const ids = [event.app_user_id, event.original_app_user_id, event.aliases, event.transferred_from, event.transferred_to].flat();
   const tenants = [...new Set(ids.map(tenantOf).filter((t): t is string => !!t))];
   try {

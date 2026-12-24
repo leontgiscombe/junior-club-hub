@@ -537,7 +537,7 @@ export default function AdminView({ lockedTeam }: { lockedTeam?: TeamSlug }) {
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="font-bold text-gray-900 dark:text-gray-50">{s.childName}</p>
+                    <p className="wrap-anywhere font-bold text-gray-900 dark:text-gray-50">{s.childName}</p>
                     <p className="text-xs text-gray-400 mt-0.5">{formatDate(s.submittedAt)}</p>
                   </div>
                   <button

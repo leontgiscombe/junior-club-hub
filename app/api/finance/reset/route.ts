@@ -13,6 +13,7 @@ import { getClub, isTeam } from "@/lib/settings";
 import { requireTenant } from "@/lib/tenant";
 import { cleanAuth, type Auth } from "@/lib/financeAuth";
 import { clearDevices } from "@/lib/financeDevices";
+import { jsonBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ export async function POST(req: NextRequest) {
   const id = req.nextUrl.searchParams.get("id") ?? "";
   if (!(await isTeam(id))) return NextResponse.json({ error: "unknown team" }, { status: 400 });
   if (!financeConfigured()) return NextResponse.json({ error: "storage not configured" }, { status: 503 });
-  const body = (await req.json().catch(() => null)) as { auth?: Record<string, unknown>; keep?: unknown } | null;
+  const body = (await jsonBody(req)) as { auth?: Record<string, unknown>; keep?: unknown } | null;
   const auth = cleanAuth(body?.auth);
   // the new record must be complete: a data key, a write token and a recovery code
   if (!auth?.wrapPass || !auth.writeHash || !auth.wrapRec) {

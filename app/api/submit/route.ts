@@ -8,6 +8,7 @@ import { getTenant } from "@/lib/tenant";
 import { currentPerson } from "@/lib/people";
 import { parentKitData } from "@/lib/parentKit";
 import { isClubMember } from "@/lib/clubMember";
+import { jsonBody } from "@/lib/body";
 
 /** The earlier answers for the child whose submission `replaces` names, when the
  *  signed-in parent is theirs — an update from Your Kit replaces them. */
@@ -20,6 +21,8 @@ async function replacedSubmissions(team: string, replaces: string): Promise<stri
   return child ? child.submissions.map((s) => s.id) : [];
 }
 
+const MAX_SIZE = 12;
+
 export async function POST(request: Request) {
   // only the club's approved members send sizes
   if (!(await isClubMember(await getTenant()))) {
@@ -30,8 +33,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "That's a lot of kit forms — please try again later" }, { status: 429 });
   }
   try {
-    const body = await request.json();
-    const { team, childName, shirtSize, shortsSize, socksSize } = body;
+    const body = await jsonBody(request);
+    const { team, childName } = body;
+    // sizes are a few letters; anything else would break the coaches' Kit Responses
+    const size = (v: unknown) => (typeof v === "string" && v.trim().length <= MAX_SIZE ? v.trim() : "");
+    const shirtSize = size(body.shirtSize), shortsSize = size(body.shortsSize), socksSize = size(body.socksSize);
     const playerId = typeof body.playerId === "string" ? body.playerId : "";
 
     const club = await getClub();
@@ -44,7 +50,7 @@ export async function POST(request: Request) {
 
     // A child picked from the squad is saved under their full name, looked up
     // here — the public form only ever shows "Jamie S."
-    let name = typeof childName === "string" ? childName.trim() : "";
+    let name = typeof childName === "string" ? childName.trim().slice(0, 60) : "";
     if (playerId) {
       const player = await squadPlayer(team, playerId);
       if (!player) {
@@ -60,7 +66,7 @@ export async function POST(request: Request) {
     const sent = body.extras && typeof body.extras === "object" ? (body.extras as Record<string, unknown>) : {};
     const extras: Partial<Record<KitExtra, string>> = {};
     for (const e of club.kitExtras) {
-      const v = typeof sent[e] === "string" ? (sent[e] as string).trim().slice(0, 12) : "";
+      const v = size(sent[e]);
       if (v) extras[e] = v;
     }
 

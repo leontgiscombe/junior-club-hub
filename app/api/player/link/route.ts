@@ -7,6 +7,7 @@ import { clearSessionCookie, endSession } from "@/lib/auth";
 import { deviceLabel, playerCookie, redeemPlayerCode } from "@/lib/playerDevices";
 import { overLimit } from "@/lib/rateLimit";
 import { getTenant } from "@/lib/tenant";
+import { jsonBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export async function POST(req: NextRequest) {
   if (await overLimit("player-link", 10, 3600, false)) {
     return NextResponse.json({ error: "Too many tries — ask a grown-up for a new code and try again later" }, { status: 429 });
   }
-  const body = (await req.json().catch(() => null)) as { code?: unknown } | null;
+  const body = (await jsonBody(req)) as { code?: unknown } | null;
   const code = typeof body?.code === "string" ? body.code : "";
   const done = await redeemPlayerCode(tenant, code, deviceLabel(req.headers.get("user-agent") ?? ""));
   if (!done) {

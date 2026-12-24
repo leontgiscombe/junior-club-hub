@@ -1,3 +1,4 @@
+import { changeClubField } from "./atomic";
 import { getKv } from "./kv";
 // Storage for the per-team player stats tracker.
 // Tracks, per player, a running season tally of appearances, goals, assists,
@@ -50,9 +51,10 @@ export interface Player {
 }
 
 
-const KEY = "player_stats";
+export const STATS_KEY = "player_stats";
+const KEY = STATS_KEY;
 
-function parse(value: unknown): Player {
+export function parsePlayer(value: unknown): Player {
   const p = typeof value === "string" ? (JSON.parse(value) as Player) : (value as Player);
   // Be tolerant of older records that predate a stat field, or positions.
   const filled = { ...p };
@@ -66,6 +68,15 @@ function clamp(n: unknown): number {
   const v = Math.floor(Number(n));
   return Number.isFinite(v) && v > 0 ? v : 0;
 }
+
+/** Change a player as they're stored now (lib/atomic.ts). False if they're not in the squad. */
+const edit = (id: string, change: (player: Player) => void): Promise<boolean> =>
+  changeClubField(KEY, id, (stored) => {
+    if (stored === null) return undefined;
+    const player = parsePlayer(stored);
+    change(player);
+    return JSON.stringify(player);
+  });
 
 export async function addPlayer(
   data: Pick<Player, "team" | "name"> & { position?: Position }
@@ -98,40 +109,15 @@ export async function updatePlayer(
   id: string,
   patch: Partial<Pick<Player, "name" | "position" | StatField>>
 ): Promise<boolean> {
-  const kv = await getKv();
-  if (!kv) return false;
-  const current = await kv.hget<unknown>(KEY, id);
-  if (current == null) return false;
-  const player = parse(current);
-  if (typeof patch.name === "string" && patch.name.trim()) {
-    player.name = patch.name.trim();
-  }
-  if (isPosition(patch.position)) player.position = patch.position;
-  for (const field of STAT_FIELDS) {
-    if (field in patch) player[field] = clamp(patch[field]);
-  }
-  await kv.hset(KEY, { [id]: JSON.stringify(player) });
-  return true;
-}
-
-/**
- * Nudge one of a player's tallies by `delta`, never below zero. Used by the
- * match log so logging a goal also credits the season tally (and removing it
- * takes the credit back), keeping one set of totals across both views.
- */
-export async function adjustPlayerStat(
-  id: string,
-  field: StatField,
-  delta: number
-): Promise<boolean> {
-  const kv = await getKv();
-  if (!kv) return false;
-  const current = await kv.hget<unknown>(KEY, id);
-  if (current == null) return false;
-  const player = parse(current);
-  player[field] = clamp((player[field] ?? 0) + delta);
-  await kv.hset(KEY, { [id]: JSON.stringify(player) });
-  return true;
+  return edit(id, (player) => {
+    if (typeof patch.name === "string" && patch.name.trim()) {
+      player.name = patch.name.trim();
+    }
+    if (isPosition(patch.position)) player.position = patch.position;
+    for (const field of STAT_FIELDS) {
+      if (field in patch) player[field] = clamp(patch[field]);
+    }
+  });
 }
 
 /** Write a batch of players in one go (used by the season archive). */
@@ -148,16 +134,14 @@ export async function getPlayer(id: string): Promise<Player | null> {
   const kv = await getKv();
   if (!kv || !id) return null;
   const current = await kv.hget<unknown>(KEY, id);
-  return current == null ? null : parse(current);
+  return current == null ? null : parsePlayer(current);
 }
 
 /** Put a player in a team ("" for none yet). */
 export async function setPlayerTeam(id: string, team: string): Promise<boolean> {
-  const kv = await getKv();
-  const player = await getPlayer(id);
-  if (!kv || !player) return false;
-  await kv.hset(KEY, { [id]: JSON.stringify({ ...player, team }) });
-  return true;
+  return edit(id, (player) => {
+    player.team = team;
+  });
 }
 
 export async function listPlayers(): Promise<Player[]> {
@@ -165,7 +149,7 @@ export async function listPlayers(): Promise<Player[]> {
   if (!kv) return [];
   const all = await kv.hgetall<Record<string, unknown>>(KEY);
   if (!all) return [];
-  return Object.values(all).map(parse);
+  return Object.values(all).map(parsePlayer);
 }
 
 export async function deletePlayer(id: string): Promise<void> {

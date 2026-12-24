@@ -8,6 +8,7 @@ import { getMatch } from "@/lib/matchStorage";
 import { canCoach, currentPerson } from "@/lib/people";
 import { getTenant } from "@/lib/tenant";
 import { deadlinePassed, invitedOf, myPlayersIn, saveReply, squadOf, type Answer } from "@/lib/fixtures";
+import { jsonBody } from "@/lib/body";
 
 export const runtime = "nodejs";
 
@@ -19,7 +20,7 @@ export async function POST(request: Request) {
   const person = me?.person?.status === "approved" ? me.person : null;
   if (!person) return bad("Sign in with your account to answer", 403);
 
-  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = (await jsonBody(request)) as Record<string, unknown>;
   const match = await getMatch(String(body.matchId ?? ""));
   if (!match) return bad("That game isn't in the fixtures any more", 404);
   if (match.calledOff === "cancelled") return bad("This game has been cancelled");

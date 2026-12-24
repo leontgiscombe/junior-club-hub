@@ -1,6 +1,7 @@
 // The signed-in person's own place at this club: their team and children.
 //   GET                          -> { club, person: { status, relation, team, children } | null, teams, photos }
-//                                   (photos: each of their own children's photo version, by squad player id)
+//                                   (teams: only once they've asked to join, with the club's code;
+//                                   photos: each of their own children's photo version, by squad player id)
 //   PUT { children?, team? }     -> saves their children (a parent) or their own team
 // Only their own record; the club's coaches see the changes in Members.
 import { NextRequest, NextResponse } from "next/server";
@@ -12,6 +13,7 @@ import { getTenant } from "@/lib/tenant";
 import { playerPhotoVersions } from "@/lib/playerPhoto";
 import { notifyChildRemoved, notifyChildRequest } from "@/lib/notify";
 import { recordRemoval } from "@/lib/childRemovals";
+import { jsonBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 
@@ -34,14 +36,14 @@ export async function GET() {
   const mine = ctx.me.person?.status === "approved" ? childrenOf(ctx.me.person).flatMap((c) => (c.playerId ? [c.playerId] : [])) : [];
   const versions = mine.length ? await playerPhotoVersions().catch(() => ({}) as Record<string, string>) : {};
   const photos = Object.fromEntries(mine.flatMap((id) => (versions[id] ? [[id, versions[id]]] : [])));
-  return NextResponse.json({ club: (await getClub()).name, person: view(ctx.me.person), teams: ctx.teams, photos });
+  return NextResponse.json({ club: (await getClub()).name, person: view(ctx.me.person), teams: ctx.me.person ? ctx.teams : [], photos });
 }
 
 export async function PUT(req: NextRequest) {
   const ctx = await context();
   if (!ctx) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   if (!ctx.me.person) return NextResponse.json({ error: "Join the club first" }, { status: 404 });
-  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await jsonBody(req)) as Record<string, unknown> | null;
   // a treasurer's team is which team's Finances their account opens
   // (lib/financeDevices.ts): only a club admin changes it, in Members
   if (body && "team" in body && ctx.me.person.roles.includes("treasurer") && !ctx.me.person.roles.includes("admin")) {

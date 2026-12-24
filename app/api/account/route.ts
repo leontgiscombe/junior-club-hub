@@ -4,14 +4,15 @@
 //   PATCH   { name, phone? } -> changes their name and mobile number (and at each of their clubs)
 //   DELETE  -> deletes the account (and its photo), signs out everywhere and leaves every club
 import { NextRequest, NextResponse } from "next/server";
-import { kvCall, peopleKey, readPerson, type Person } from "@/lib/access";
+import { kvCall, type Person } from "@/lib/access";
 import { clearSessionCookie, currentUser, deleteUser, setUserName, setUserPhone, userClubsKey } from "@/lib/auth";
 import { BAD_PHONE, NEED_PHONE, cleanPhone } from "@/lib/phone";
-import { leaveClub, onlyAdminOf } from "@/lib/people";
+import { changePerson, leaveClub, onlyAdminOf } from "@/lib/people";
 import { platformAdminUrl } from "@/lib/platformAdmin";
 import { getClubFor } from "@/lib/settings";
 import { clubsOfUser } from "@/lib/userClubs";
 import { deletePhoto } from "@/lib/userPhoto";
+import { jsonBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +39,7 @@ export async function GET() {
 export async function PATCH(req: NextRequest) {
   const user = await currentUser();
   if (!user) return notSignedIn();
-  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await jsonBody(req)) as Record<string, unknown> | null;
   const name = typeof body?.name === "string" ? body.name.trim().slice(0, 60) : "";
   if (!name) return NextResponse.json({ error: "Enter your name" }, { status: 400 });
   // left out: kept as it is
@@ -49,11 +50,12 @@ export async function PATCH(req: NextRequest) {
   await setUserName(user.id, name);
   await setUserPhone(user.id, phone);
   for (const club of (await kvCall<string[]>(["SMEMBERS", userClubsKey(user.id)])) ?? []) {
-    const person = await readPerson(club, user.id);
-    if (!person) continue;
-    const next: Person = { ...person, name, phone };
-    if (!phone) delete next.phone;
-    await kvCall(["HSET", peopleKey(club), user.id, JSON.stringify(next)]);
+    await changePerson(club, user.id, (person) => {
+      if (!person) return undefined;
+      const next: Person = { ...person, name, phone };
+      if (!phone) delete next.phone;
+      return next;
+    });
   }
   return NextResponse.json({ ok: true });
 }

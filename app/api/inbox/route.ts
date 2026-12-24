@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { currentPerson } from "@/lib/people";
 import { markInboxSeen, readInbox, unreadCount } from "@/lib/inbox";
 import { getTenant } from "@/lib/tenant";
+import { jsonBody } from "@/lib/body";
 
 export const runtime = "nodejs";
 
@@ -34,7 +35,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const who = await member();
   if (!who) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
-  const body = await request.json().catch(() => null);
+  const body = await jsonBody(request);
   if (body?.action !== "seen") return NextResponse.json({ error: "Unknown action" }, { status: 400 });
   await markInboxSeen(who.tenant, who.person.userId);
   return NextResponse.json({ ok: true });

@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { currentUser } from "@/lib/auth";
 import { MAX_PHOTO_BYTES, deletePhoto, getPhoto, setPhoto } from "@/lib/userPhoto";
+import { jsonBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ export async function GET() {
 export async function PUT(req: NextRequest) {
   const user = await currentUser();
   if (!user) return notSignedIn();
-  const body = (await req.json().catch(() => null)) as { image?: unknown } | null;
+  const body = (await jsonBody(req)) as { image?: unknown } | null;
   const match = typeof body?.image === "string" ? /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(body.image) : null;
   if (!match) return NextResponse.json({ error: "That isn't a photo" }, { status: 400 });
   const jpeg = Buffer.from(match[1], "base64");

@@ -6,6 +6,7 @@
 // A game taken off with the season's archive (lib/season.ts) leaves its
 // minutes here; they show again if the season is put back, and Playing Time
 // only ever counts the games in the match log.
+import { changeClubField } from "./atomic";
 import { getKv } from "./kv";
 import type { PlayTime } from "./playingTime";
 
@@ -46,10 +47,13 @@ export async function listPlayTimes(): Promise<Record<string, PlayTime>> {
 export async function savePlayTime(next: PlayTime): Promise<{ playTime: PlayTime; kept: boolean }> {
   const kv = await getKv();
   if (!kv) throw new Error("Storage isn't set up");
-  const before = parse(await kv.hget<unknown>(KEY, next.matchId));
-  if (before && before.updatedAt > next.updatedAt) return { playTime: before, kept: false };
-  await kv.hset(KEY, { [next.matchId]: JSON.stringify(next) });
-  return { playTime: next, kept: true };
+  const newer: { playTime: PlayTime | null } = { playTime: null };
+  const kept = await changeClubField(KEY, next.matchId, (stored) => {
+    const before = parse(stored);
+    newer.playTime = before && before.updatedAt > next.updatedAt ? before : null;
+    return newer.playTime ? undefined : JSON.stringify(next);
+  });
+  return { playTime: newer.playTime ?? next, kept };
 }
 
 export async function deletePlayTime(matchId: string): Promise<void> {

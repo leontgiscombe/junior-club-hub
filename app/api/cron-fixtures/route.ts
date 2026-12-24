@@ -46,9 +46,12 @@ export async function GET(req: NextRequest) {
   }
 
   // ---- every club, each at its own address ----
+  // This server, asked directly. Behind the host's https, req.url reads
+  // https://localhost:<port>, but the server itself only speaks http there.
+  const self = `http://127.0.0.1:${req.nextUrl.port || process.env.PORT || 3000}`;
   const results: Record<string, unknown> = {};
   for (const tenant of await allTenantIds()) {
-    const url = tenant === DEFAULT_TENANT || !rootDomain() ? new URL("/api/cron-fixtures?club=1", req.url).toString() : tenantUrl(tenant, "/api/cron-fixtures?club=1");
+    const url = tenant === DEFAULT_TENANT || !rootDomain() ? `${self}/api/cron-fixtures?club=1` : tenantUrl(tenant, "/api/cron-fixtures?club=1");
     try {
       const res = await fetch(url, { headers: { authorization: auth }, cache: "no-store", signal: AbortSignal.timeout(60_000) });
       // a paused club (423) or one without the hub's data is fine to skip

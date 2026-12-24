@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
   // A page the phone has seen in the last 30 seconds opens straight from what
   // it kept, without asking the server again (FreshAfterSave drops them after
   // a save, so nothing saved shows the old way).
-  experimental: { viewTransition: true, staleTimes: { dynamic: 30 } },
+  experimental: { staleTimes: { dynamic: 30 } },
   // Error reporting in the browser (instrumentation-client.ts) needs Sentry's
   // address at build time; it's the same SENTRY_DSN the server uses, and isn't
   // a secret.

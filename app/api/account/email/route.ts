@@ -4,12 +4,14 @@
 //   PUT  { code }  -> { email }: the account moves to the new address, at
 //                     every club too; the old address is told it changed
 import { NextRequest, NextResponse } from "next/server";
-import { kvCall, peopleKey, readPerson } from "@/lib/access";
+import { kvCall } from "@/lib/access";
 import { cleanEmail, currentUser, finishEmailChange, startEmailChange, userClubsKey } from "@/lib/auth";
+import { changePerson } from "@/lib/people";
 import { sendEmail, simpleEmail } from "@/lib/email";
 import { overLimit } from "@/lib/rateLimit";
 import { PLATFORM_NAME } from "@/lib/tenant";
 import { getTenantRecord, setTenantEmail } from "@/lib/tenants";
+import { jsonBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +23,7 @@ export async function POST(req: NextRequest) {
   if (await overLimit(`email-change:${user.id}`, 5, 3600)) {
     return NextResponse.json({ error: "Too many tries — try again in an hour" }, { status: 429 });
   }
-  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await jsonBody(req)) as Record<string, unknown> | null;
   const email = cleanEmail(body?.email);
   const started = await startEmailChange(user, email);
   if ("error" in started) return NextResponse.json({ error: started.error }, { status: 400 });
@@ -44,7 +46,7 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
   const user = await currentUser();
   if (!user) return notSignedIn();
-  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await jsonBody(req)) as Record<string, unknown> | null;
   const code = typeof body?.code === "string" ? body.code : "";
   const done = await finishEmailChange(user, code);
   if ("error" in done) return NextResponse.json({ error: done.error }, { status: 400 });
@@ -53,8 +55,7 @@ export async function PUT(req: NextRequest) {
   // the same address at each of their clubs (what the coaches see, and where alerts go); a club
   // that was set up with their old address — its own email, for password resets — moves with it
   for (const club of (await kvCall<string[]>(["SMEMBERS", userClubsKey(moved.id)])) ?? []) {
-    const person = await readPerson(club, moved.id);
-    if (person) await kvCall(["HSET", peopleKey(club), moved.id, JSON.stringify({ ...person, email: moved.email })]);
+    await changePerson(club, moved.id, (person) => (person ? { ...person, email: moved.email } : undefined));
     const record = await getTenantRecord(club).catch(() => null);
     if (record && record.email.toLowerCase() === from) await setTenantEmail(club, moved.email);
   }

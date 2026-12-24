@@ -16,8 +16,9 @@ import {
   type Feature,
   type Team,
 } from "./clubSettings";
-import { getKv } from "./kv";
-import { getTenant } from "./tenant";
+import { changeValue } from "./atomic";
+import { getKv, keyPrefix } from "./kv";
+import { getTenant, requireTenant } from "./tenant";
 import { tenantExists } from "./tenants";
 
 const CHANGES_KEY = `${CLUB.storagePrefix}:settings:club`;
@@ -217,6 +218,24 @@ export async function saveTeams(teams: Team[], tenant?: string): Promise<void> {
   if (!kv) throw new Error("Storage isn't set up");
   await kv.set(TEAMS_KEY, clean);
   await forgetClubSettings(tenant);
+}
+
+/**
+ * Change the club's teams as they're stored now, so a team another admin has
+ * just added isn't lost (lib/atomic.ts). `change` gives the new list, or null
+ * to leave it.
+ */
+export async function changeTeams(change: (teams: Team[]) => Team[] | null, tenant?: string): Promise<void> {
+  const t = tenant ?? (await requireTenant());
+  if (!(await getKv(t))) throw new Error("Storage isn't set up");
+  await changeValue(keyPrefix(t) + TEAMS_KEY, (stored) => {
+    const next = change(cleanTeams(stored === null ? null : JSON.parse(stored)) ?? DEFAULT_TEAMS);
+    if (!next) return undefined;
+    const clean = cleanTeams(next);
+    if (!clean) throw new Error("Keep at least one team");
+    return JSON.stringify(clean);
+  });
+  await forgetClubSettings(t);
 }
 
 /** Send a visitor away from a part of the hub the club has switched off. */

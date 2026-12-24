@@ -17,6 +17,7 @@ import { deletePlayerPhoto } from "@/lib/playerPhoto";
 import { requireTenant } from "@/lib/tenant";
 import { isTeam } from "@/lib/settings";
 import { playerPhotoVersions } from "@/lib/playerPhoto";
+import { jsonBody } from "@/lib/body";
 
 export const runtime = "nodejs";
 
@@ -44,9 +45,9 @@ export async function POST(request: Request) {
   if (!(await isAuthorised(request))) {
     return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
   }
-  const body = await request.json();
+  const body = await jsonBody(request);
   const team = String(body.team ?? "");
-  const name = String(body.name ?? "").trim();
+  const name = String(body.name ?? "").trim().slice(0, 60);
 
   if (!(await isTeam(team))) {
     return NextResponse.json({ error: "Unknown team" }, { status: 400 });
@@ -64,14 +65,14 @@ export async function PATCH(request: Request) {
   if (!(await isAuthorised(request))) {
     return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
   }
-  const body = await request.json();
+  const body = await jsonBody(request);
   const id = String(body.id ?? "");
   if (!id) {
     return NextResponse.json({ error: "Missing id" }, { status: 400 });
   }
 
   const patch: Record<string, unknown> = {};
-  if ("name" in body) patch.name = String(body.name ?? "");
+  if ("name" in body) patch.name = String(body.name ?? "").trim().slice(0, 60);
   if ("position" in body) {
     if (!isPosition(body.position)) {
       return NextResponse.json({ error: "Unknown position" }, { status: 400 });

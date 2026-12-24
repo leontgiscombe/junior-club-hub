@@ -6,6 +6,7 @@ import { isClubAdmin } from "@/lib/adminAuth";
 import { getAllTeams } from "@/lib/settings";
 import { requireTenant } from "@/lib/tenant";
 import { deleteTeamForGood, teamFootprint } from "@/lib/teamDelete";
+import { jsonBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => null)) as { team?: unknown; confirm?: unknown } | null;
+  const body = (await jsonBody(req)) as { team?: unknown; confirm?: unknown } | null;
   const found = await find(req, typeof body?.team === "string" ? body.team : "");
   if (found.error) return found.error;
   if (typeof body?.confirm !== "string" || !same(body.confirm, found.team.name)) {
