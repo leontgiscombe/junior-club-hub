@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cleanProgress, getProgress, saveProgress } from "@/lib/playerDevices";
 import { currentPlayer } from "@/lib/playerRequest";
+import { jsonBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ export async function GET() {
 export async function PUT(req: NextRequest) {
   const session = await currentPlayer();
   if (!session) return NextResponse.json({ error: "Not a player's device" }, { status: 401 });
-  const body = (await req.json().catch(() => null)) as { progress?: unknown } | null;
+  const body = (await jsonBody(req)) as { progress?: unknown } | null;
   const progress = cleanProgress(body?.progress);
   if (!progress) return NextResponse.json({ error: "bad progress" }, { status: 400 });
   await saveProgress(session.tenant, session.playerId, progress);

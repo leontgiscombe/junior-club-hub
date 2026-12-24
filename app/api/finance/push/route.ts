@@ -6,6 +6,7 @@ import { requireTenant } from "@/lib/tenant";
 import { isTeam } from "@/lib/settings";
 import { isPushEndpoint } from "@/lib/pushEndpoint";
 import { overLimit } from "@/lib/rateLimit";
+import { jsonBody } from "@/lib/body";
 
 // at most this many browsers per club get the reminder
 const MAX_SUBS = 500;
@@ -26,7 +27,7 @@ async function removeEndpoint(PUSH_SUBS_KEY: string, endpoint: string) {
 async function handle(req: NextRequest, add: boolean) {
   const PUSH_SUBS_KEY = financeKeys(await requireTenant()).pushSubs;
   if (!financeConfigured()) return NextResponse.json({ error: "storage not configured" }, { status: 503 });
-  const body = (await req.json().catch(() => null)) as { subscription?: Sub; team?: string } | null;
+  const body = (await jsonBody(req)) as { subscription?: Sub; team?: string } | null;
   const sub = body?.subscription;
   if (!sub?.endpoint) return NextResponse.json({ error: "missing subscription" }, { status: 400 });
   if (add && !isPushEndpoint(sub.endpoint)) return NextResponse.json({ error: "That isn't a browser's push address" }, { status: 400 });

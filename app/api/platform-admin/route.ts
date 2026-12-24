@@ -27,6 +27,7 @@ import { sendResetEmail } from "@/lib/resetEmail";
 import { getTenant } from "@/lib/tenant";
 import { adminLog, clubStats, forgetClubExtras, logAdmin, setNotes } from "@/lib/platformStats";
 import { deleteTenant, getTenantRecord, listTenantsForAdmin, setTenantPaused, setTenantBilling } from "@/lib/tenants";
+import { jsonBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +51,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const refused = await refuse(req);
   if (refused) return refused;
-  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await jsonBody(req)) as Record<string, unknown> | null;
   const id = typeof body?.id === "string" ? body.id : "";
 
   // a club's trial or plan (lib/billing.ts): extend the trial, free for good, or mark a plan paid

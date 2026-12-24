@@ -15,6 +15,7 @@ import {
   restoreSeason,
 } from "@/lib/season";
 import { isCoach } from "@/lib/adminAuth";
+import { jsonBody } from "@/lib/body";
 
 export const runtime = "nodejs";
 
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
   if (!(await isAuthorised(request))) {
     return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
   }
-  const body = await request.json();
+  const body = await jsonBody(request);
   const newSeason = String(body.newSeason ?? "").trim();
   if (!newSeason) {
     return NextResponse.json({ error: "New season name is required" }, { status: 400 });
@@ -74,7 +75,7 @@ export async function PATCH(request: Request) {
   if (!(await isAuthorised(request))) {
     return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
   }
-  const body = await request.json();
+  const body = await jsonBody(request);
   const id = String(body.id ?? "");
   if (!id) {
     return NextResponse.json({ error: "Missing id" }, { status: 400 });
@@ -83,6 +84,10 @@ export async function PATCH(request: Request) {
   const result = await restoreSeason(id);
   if (!result) {
     return NextResponse.json({ error: "Could not restore that season" }, { status: 404 });
+  }
+
+  if (result === "busy") {
+    return NextResponse.json({ error: "That season is already being restored — give it a moment" }, { status: 409 });
   }
 
   const [season, archives, players] = await Promise.all([

@@ -5,6 +5,7 @@
 // that are about checking something, can be ticked by hand. Server only.
 import { inApp } from "./inAppServer";
 import { awaitingApproval, childrenOf, clubKey, invitesKey, joinAlertsKey, kvCall, peopleKey, type Person } from "./access";
+import { changeValue } from "./atomic";
 import type { User } from "./auth";
 import { financeKeys } from "./financeStorage";
 import { keyPrefix } from "./kv";
@@ -27,9 +28,11 @@ export const MANUAL_STEPS = ["teams", "parts", "coaches", "share", "squad", "fir
 const setupKey = (tenant: string) => clubKey(tenant, "setup");
 type Stored = { ticked: string[]; hidden: string[] };
 
-async function stored(tenant: string): Promise<Stored> {
+const stored = async (tenant: string): Promise<Stored> =>
+  parseStored(await kvCall<string | null>(["GET", setupKey(tenant)]).catch(() => null));
+
+function parseStored(raw: string | null): Stored {
   try {
-    const raw = await kvCall<string | null>(["GET", setupKey(tenant)]);
     const s = raw ? (JSON.parse(raw) as Partial<Stored>) : {};
     return { ticked: s.ticked ?? [], hidden: s.hidden ?? [] };
   } catch {
@@ -39,12 +42,14 @@ async function stored(tenant: string): Promise<Stored> {
 
 /** Tick (or untick) a step by hand, or hide the card for this admin. */
 export async function changeSetup(tenant: string, userId: string, action: "tick" | "untick" | "hide" | "show", step?: string): Promise<void> {
-  const s = await stored(tenant);
-  if (action === "tick" && step && !s.ticked.includes(step)) s.ticked.push(step);
-  if (action === "untick" && step) s.ticked = s.ticked.filter((x) => x !== step);
-  if (action === "hide" && !s.hidden.includes(userId)) s.hidden.push(userId);
-  if (action === "show") s.hidden = s.hidden.filter((x) => x !== userId);
-  await kvCall(["SET", setupKey(tenant), JSON.stringify(s)]);
+  await changeValue(setupKey(tenant), (raw) => {
+    const s = parseStored(raw);
+    if (action === "tick" && step && !s.ticked.includes(step)) s.ticked.push(step);
+    if (action === "untick" && step) s.ticked = s.ticked.filter((x) => x !== step);
+    if (action === "hide" && !s.hidden.includes(userId)) s.hidden.push(userId);
+    if (action === "show") s.hidden = s.hidden.filter((x) => x !== userId);
+    return JSON.stringify(s);
+  });
 }
 
 const isStaff = (p: Person) => p.roles.some((r) => r === "admin" || r === "coach");

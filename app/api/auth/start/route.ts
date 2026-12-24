@@ -8,6 +8,7 @@ import { rawKv } from "@/lib/kv";
 import { safeNext } from "@/lib/safeNext";
 import { getClub } from "@/lib/settings";
 import { PLATFORM_NAME, getTenant } from "@/lib/tenant";
+import { jsonBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,7 @@ async function tooMany(key: string, max: number): Promise<boolean> {
 }
 
 export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await jsonBody(req)) as Record<string, unknown> | null;
   const email = cleanEmail(body?.email);
   if (!EMAIL.test(email)) return NextResponse.json({ error: "Enter a valid email address" }, { status: 400 });
   if ((await tooMany(`platform:signin-ip:${clientIp(req.headers)}`, 20)) || (await tooMany(`platform:signin-email:${email}`, isReviewAccount(email) ? 20 : 5))) {

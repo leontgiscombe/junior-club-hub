@@ -4,15 +4,15 @@
 // sizes and requests, and its Finances records; anyone whose own team it was
 // keeps their place in the club without it. Only an archived team, and only
 // once its name is typed (app/api/teams/delete). Server only.
-import { childrenOf, kvCall, peopleKey, type Person } from "./access";
+import { childrenOf, kvCall, type Person } from "./access";
 import { financeKeys } from "./financeStorage";
 import { getKv } from "./kv";
-import { listPeople } from "./people";
+import { changePerson, listPeople } from "./people";
 import { removeAllPlayerDevices } from "./playerDevices";
 import { removeCare } from "./playerCare";
 import { clearRemoval } from "./childRemovals";
 import { deletePlayerPhoto } from "./playerPhoto";
-import { getAllTeamsFor, saveTeams } from "./settings";
+import { changeTeams, getAllTeamsFor } from "./settings";
 
 export type TeamFootprint = { games: number; sessions: number; players: number; kitSizes: number; kitRequests: number; finances: boolean; plan: boolean };
 
@@ -79,8 +79,7 @@ export async function deleteTeamForGood(tenant: string, team: string): Promise<v
   ]);
   // one pass over the club's people: the team's players off their parents' lists, and
   // anyone whose own team (or a waiting child's asked-for team) it was keeps their place without it
-  const updates: Promise<unknown>[] = [];
-  for (const p of await listPeople(tenant)) {
+  const without = (p: Person): Person | undefined => {
     const next: Person = { ...p };
     let changed = false;
     if (next.team?.slug === team) {
@@ -100,8 +99,10 @@ export async function deleteTeamForGood(tenant: string, team: string): Promise<v
       delete next.child;
       changed = true;
     }
-    if (changed) updates.push(kvCall(["HSET", peopleKey(tenant), p.userId, JSON.stringify(next)]));
-  }
-  await Promise.all(updates);
-  await saveTeams(teams.filter((x) => x.slug !== team), tenant);
+    return changed ? next : undefined;
+  };
+  await Promise.all(
+    (await listPeople(tenant)).filter(without).map((p) => changePerson(tenant, p.userId, (now) => (now ? without(now) : undefined))),
+  );
+  await changeTeams((now) => now.filter((x) => x.slug !== team), tenant);
 }

@@ -12,6 +12,7 @@ import { requireTenant } from "@/lib/tenant";
 import { financeConfigured } from "@/lib/financeStorage";
 import { UNLOCK_FAILS, teamRecord, tokenMatches } from "@/lib/financeTeam";
 import { atLimit, overLimit } from "@/lib/rateLimit";
+import { jsonBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ export async function POST(req: NextRequest) {
   if (!(await getClub()).features.financialAdmin) return NextResponse.json({ error: "Finances is switched off" }, { status: 404 });
   if (!financeConfigured()) return NextResponse.json({ error: "storage not configured" }, { status: 503 });
   const tenant = await requireTenant();
-  const body = (await req.json().catch(() => null)) as { tokens?: unknown } | null;
+  const body = (await jsonBody(req)) as { tokens?: unknown } | null;
   const tokens = body?.tokens && typeof body.tokens === "object" ? (body.tokens as Record<string, unknown>) : {};
   const tries = Object.entries(tokens).filter(
     (e): e is [string, string] => typeof e[1] === "string" && e[1].length > 0 && e[1].length < 200,

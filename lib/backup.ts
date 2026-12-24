@@ -52,22 +52,31 @@ async function pipeline(creds: Creds, cmds: Cmd[]): Promise<unknown[]> {
   return out.map((r) => r.result);
 }
 
-/** Run writes in batches small enough for one request each. */
-async function writeAll(creds: Creds, cmds: Cmd[]): Promise<void> {
+/**
+ * Sends writes in batches small enough for one request each, as they come, so
+ * only one batch is ever held in memory.
+ */
+function writer(creds: Creds) {
   let batch: Cmd[] = [];
   let size = 0;
-  for (const c of cmds) {
-    const bytes = JSON.stringify(c).length;
-    if (batch.length && (size + bytes > MAX_BATCH_BYTES || batch.length >= 200)) {
-      await pipeline(creds, batch);
-      batch = [];
-      size = 0;
-    }
-    batch.push(c);
-    size += bytes;
-  }
-  await pipeline(creds, batch);
+  const flush = async () => {
+    const cmds = batch;
+    batch = [];
+    size = 0;
+    await pipeline(creds, cmds);
+  };
+  return {
+    async add(cmd: Cmd): Promise<void> {
+      const bytes = bytesOf(cmd);
+      if (batch.length && (size + bytes > MAX_BATCH_BYTES || batch.length >= 200)) await flush();
+      batch.push(cmd);
+      size += bytes;
+    },
+    flush,
+  };
 }
+
+const bytesOf = (values: (string | number)[]) => values.reduce<number>((n, v) => n + Buffer.byteLength(String(v)) + 4, 0);
 
 async function scanKeys(creds: Creds, match: string): Promise<string[]> {
   const keys: string[] = [];
@@ -80,30 +89,109 @@ async function scanKeys(creds: Creds, match: string): Promise<string[]> {
   return keys;
 }
 
-/** The commands that recreate `keys` from `from` as `rename(key)` (with an expiry, if given). */
-async function copyCommands(from: Creds, keys: string[], rename: (k: string) => string, expire?: number): Promise<Cmd[]> {
-  const out: Cmd[] = [];
+// Each key's type and size, and for a hash its fields and their sizes: what it
+// takes to read them a little at a time.
+const SIZES = `
+local out = {}
+for i, key in ipairs(KEYS) do
+  local type = redis.call('TYPE', key).ok
+  local parts = {}
+  if type == 'hash' then
+    for _, field in ipairs(redis.call('HKEYS', key)) do
+      parts[#parts + 1] = field
+      parts[#parts + 1] = #field + redis.call('HSTRLEN', key, field)
+    end
+  elseif type == 'list' then
+    local bytes = 0
+    local items = redis.call('LRANGE', key, 0, -1)
+    for _, item in ipairs(items) do bytes = bytes + #item end
+    parts = {bytes, #items}
+  elseif type == 'string' then
+    parts[1] = redis.call('STRLEN', key)
+  end
+  out[i] = {type, parts}
+end
+return out
+`;
+
+/** `items` in runs of no more than MAX_BATCH_BYTES each (one bigger than that goes on its own). */
+function* runs<T>(items: T[], size: (item: T) => number): Generator<T[]> {
+  let run: T[] = [];
+  let bytes = 0;
+  for (const item of items) {
+    const n = size(item);
+    if (run.length && (bytes + n > MAX_BATCH_BYTES || run.length >= 200)) {
+      yield run;
+      run = [];
+      bytes = 0;
+    }
+    run.push(item);
+    bytes += n;
+  }
+  if (run.length) yield run;
+}
+
+const LIST_PAGE = 100;
+
+/**
+ * Copy `keys` from one database to the other, each as `rename(key)` (with an
+ * expiry, if given), replacing what's there. It goes a batch at a time: reading
+ * the whole database first would need more memory than the server has once
+ * clubs have added enough photos.
+ */
+async function copyKeys(from: Creds, to: Creds, keys: string[], rename: (k: string) => string, expire?: number): Promise<void> {
+  const out = writer(to);
+  const started = new Set<string>();
+  /** Writes part of a key. The first part goes over what was there, and has its expiry set straight away, so a copy that stops half way still goes. */
+  const write = async (cmd: Cmd) => {
+    const key = String(cmd[1]);
+    const first = !started.has(key);
+    started.add(key);
+    if (first) await out.add(["DEL", key]);
+    await out.add(cmd);
+    if (first && expire) await out.add(["EXPIRE", key, expire]);
+  };
   for (let i = 0; i < keys.length; i += 100) {
     const chunk = keys.slice(i, i + 100);
-    const types = (await pipeline(from, chunk.map((k) => ["TYPE", k]))) as string[];
-    const reads: Cmd[] = chunk.map((k, j) =>
-      types[j] === "hash" ? ["HGETALL", k] : types[j] === "list" ? ["LRANGE", k, 0, -1] : types[j] === "set" ? ["SMEMBERS", k] : ["GET", k],
-    );
-    const values = await pipeline(from, reads);
-    chunk.forEach((k, j) => {
-      const to = rename(k);
-      const v = values[j];
-      const type = types[j];
-      out.push(["DEL", to]);
-      if (type === "string" && typeof v === "string") out.push(["SET", to, v]);
-      else if (type === "hash" && Array.isArray(v) && v.length) out.push(["HSET", to, ...(v as string[])]);
-      else if (type === "list" && Array.isArray(v) && v.length) out.push(["RPUSH", to, ...(v as string[])]);
-      else if (type === "set" && Array.isArray(v) && v.length) out.push(["SADD", to, ...(v as string[])]);
-      else return;
-      if (expire) out.push(["EXPIRE", to, expire]);
+    const sizes = await call<[string, (string | number)[]][]>(from, ["EVAL", SIZES, chunk.length, ...chunk]);
+    // what to read, how big the answer will be, and how to write it (nothing, if it went meanwhile)
+    const reads: { cmd: Cmd; bytes: number; written: (answer: unknown) => Cmd | null }[] = [];
+    chunk.forEach((key, j) => {
+      const [type, parts] = sizes[j];
+      const to = rename(key);
+      const all = (name: string) => (answer: unknown) => ((answer as string[]).length ? [name, to, ...(answer as string[])] : null);
+      if (type === "string") {
+        reads.push({ cmd: ["GET", key], bytes: Number(parts[0]), written: (value) => (typeof value === "string" ? ["SET", to, value] : null) });
+      } else if (type === "hash") {
+        const fields = Array.from({ length: parts.length / 2 }, (_, n) => ({ name: String(parts[n * 2]), bytes: Number(parts[n * 2 + 1]) }));
+        for (const run of runs(fields, (f) => f.bytes)) {
+          const names = run.map((f) => f.name);
+          reads.push({
+            cmd: ["HMGET", key, ...names],
+            bytes: run.reduce((n, f) => n + f.bytes, 0),
+            written: (answer) => all("HSET")(names.flatMap((name, n) => ((answer as unknown[])[n] === null ? [] : [name, (answer as string[])[n]]))),
+          });
+        }
+      } else if (type === "list") {
+        const [bytes, length] = parts.map(Number);
+        // a long one in pages, each counted as a batch of its own
+        const page = bytes <= MAX_BATCH_BYTES ? length : LIST_PAGE;
+        for (let at = 0; at < length; at += page) {
+          reads.push({ cmd: ["LRANGE", key, at, at + page - 1], bytes: Math.min(bytes, MAX_BATCH_BYTES), written: all("RPUSH") });
+        }
+      } else if (type === "set") {
+        reads.push({ cmd: ["SMEMBERS", key], bytes: MAX_BATCH_BYTES, written: all("SADD") });
+      }
     });
+    for (const run of runs(reads, (r) => r.bytes)) {
+      const answers = await pipeline(from, run.map((r) => r.cmd));
+      for (const [n, { written }] of run.entries()) {
+        const cmd = written(answers[n]);
+        if (cmd) await write(cmd);
+      }
+    }
   }
-  return out;
+  await out.flush();
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -116,8 +204,7 @@ export async function runBackup(): Promise<{ date: string; keys: number; separat
   if (!from || !to) throw new Error("Storage isn't set up");
   const date = today();
   const keys = (await scanKeys(from, "*")).filter((k) => !SKIP.test(k));
-  const cmds = await copyCommands(from, keys, (k) => `backup:${date}:${k}`, EXPIRE_SECONDS);
-  await writeAll(to, cmds);
+  await copyKeys(from, to, keys, (k) => `backup:${date}:${k}`, EXPIRE_SECONDS);
   await call(to, ["SET", metaKey(date), JSON.stringify({ at: new Date().toISOString(), keys: keys.length }), "EX", EXPIRE_SECONDS]);
   return { date, keys: keys.length, separate: separateBackupDb() };
 }
@@ -152,11 +239,13 @@ export async function restoreClub(id: string, date: string): Promise<number | nu
   const prefix = `backup:${date}:`;
   const saved = await scanKeys(backup, `${prefix}t:${id}:*`);
   const current = await scanKeys(main, `t:${id}:*`);
-  const cmds: Cmd[] = [];
-  for (let i = 0; i < current.length; i += 200) cmds.push(["DEL", ...current.slice(i, i + 200)]);
-  cmds.push(...(await copyCommands(backup, saved, (k) => k.slice(prefix.length))));
-  cmds.push(["HSET", "platform:tenants", id, record]);
-  await writeAll(main, cmds);
+  // what the backup has goes over what's there, then anything newer goes: if
+  // this stops half way nothing is lost that the backup doesn't still have
+  await copyKeys(backup, main, saved, (k) => k.slice(prefix.length));
+  const kept = new Set(saved.map((k) => k.slice(prefix.length)));
+  const newer = current.filter((k) => !kept.has(k));
+  for (let i = 0; i < newer.length; i += 200) await call(main, ["DEL", ...newer.slice(i, i + 200)]);
+  await call(main, ["HSET", "platform:tenants", id, record]);
   // its join code works again (unless another club has had it since)
   await reclaimCode(id);
   return saved.length;

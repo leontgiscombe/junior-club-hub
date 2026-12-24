@@ -4,6 +4,7 @@
 import { REFERRAL_REWARD_DAYS, REFERRED_TRIAL_DAYS, TRIAL_DAYS, billingState, newTrial, type Billing } from "./billing";
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "crypto";
 import { promisify } from "util";
+import { changeField } from "./atomic";
 import { rawKv } from "./kv";
 import { releaseCode } from "./members";
 import { DEFAULT_TENANT, RESERVED, TENANT_ID } from "./tenant";
@@ -116,42 +117,50 @@ export async function tenantExists(id: string): Promise<boolean> {
   return exists;
 }
 
-async function saveRecord(record: TenantRecord): Promise<void> {
-  const kv = await rawKv();
-  if (!kv) throw new Error("Storage isn't set up");
-  await kv.hset(TENANTS_KEY, { [record.id]: JSON.stringify(record) });
+/** Change a club's record as it's stored now, so nobody else's change to it is lost (lib/atomic.ts). */
+async function changeRecord(id: string, change: (record: TenantRecord) => TenantRecord | undefined): Promise<void> {
+  let found = false;
+  await changeField(TENANTS_KEY, id, (stored) => {
+    found = stored !== null;
+    const next = stored === null ? undefined : change(JSON.parse(stored) as TenantRecord);
+    return next && JSON.stringify(next);
+  });
+  if (!found) throw new Error("No such club");
 }
 
 /** Give a club a new coach password. */
 export async function setTenantPassword(id: string, password: string): Promise<void> {
-  const record = await getTenantRecord(id);
-  if (!record) throw new Error("No such club");
   const salt = randomBytes(16);
-  await saveRecord({ ...record, passwordSalt: salt.toString("base64"), passwordHash: await hash(password, salt) });
+  const passwordHash = await hash(password, salt);
+  await changeRecord(id, (record) => ({ ...record, passwordSalt: salt.toString("base64"), passwordHash }));
 }
 
 /** Change a club's trial or plan (lib/billing.ts): `change` is merged in; null fields are removed. */
 export async function setTenantBilling(id: string, change: { [K in keyof Billing]?: Billing[K] | null }): Promise<Billing> {
-  const record = await getTenantRecord(id);
-  if (!record) throw new Error("No such club");
-  // a founding club given a trial or plan starts from what it had: nothing
-  const billing: Billing = { ...(record.billing ?? {}) };
-  for (const [k, v] of Object.entries(change) as [keyof Billing, unknown][]) {
-    if (v === null) delete billing[k];
-    else (billing as Record<string, unknown>)[k] = v;
-  }
-  // a founding club (no billing) that ends up with nothing set stays a founding club
-  if (!record.billing && !Object.keys(billing).length) return billing;
-  // the first time a club that was recommended subscribes, the club that recommended it earns a free month
-  const reward = !!record.referredBy && !record.referralRewardedAt && billingState(billing).kind === "paid";
-  await saveRecord({ ...record, billing, ...(reward ? { referralRewardedAt: new Date().toISOString() } : {}) });
-  if (reward) {
-    const referrer = await getTenantRecord(record.referredBy!);
-    if (referrer?.billing) {
-      await saveRecord({ ...referrer, billing: { ...referrer.billing, bonusDays: (referrer.billing.bonusDays ?? 0) + REFERRAL_REWARD_DAYS } });
+  const done: { billing: Billing; referrer?: string } = { billing: {} };
+  await changeRecord(id, (record) => {
+    // a founding club given a trial or plan starts from what it had: nothing
+    const billing: Billing = { ...(record.billing ?? {}) };
+    for (const [k, v] of Object.entries(change) as [keyof Billing, unknown][]) {
+      if (v === null) delete billing[k];
+      else (billing as Record<string, unknown>)[k] = v;
     }
+    // the first time a club that was recommended subscribes, the club that recommended it earns a free month
+    const reward = !!record.referredBy && !record.referralRewardedAt && billingState(billing).kind === "paid";
+    done.billing = billing;
+    done.referrer = reward ? record.referredBy : undefined;
+    // a founding club (no billing) that ends up with nothing set stays a founding club
+    if (!record.billing && !Object.keys(billing).length) return undefined;
+    return { ...record, billing, ...(reward ? { referralRewardedAt: new Date().toISOString() } : {}) };
+  });
+  if (done.referrer && (await getTenantRecord(done.referrer))) {
+    await changeRecord(done.referrer, (referrer) =>
+      referrer.billing
+        ? { ...referrer, billing: { ...referrer.billing, bonusDays: (referrer.billing.bonusDays ?? 0) + REFERRAL_REWARD_DAYS } }
+        : undefined,
+    );
   }
-  return billing;
+  return done.billing;
 }
 
 /** The clubs `id` has recommended that signed up, newest first. */
@@ -166,21 +175,19 @@ export async function referralsOf(id: string): Promise<{ name: string; joinedAt:
     .sort((a, b) => b.joinedAt.localeCompare(a.joinedAt));
 }
 
-/** Change a club's contact email. */
 /** Pause a club (its hub shows a "paused" page, its data kept), or (null) bring it back. */
 export async function setTenantPaused(id: string, paused: { at: string; reason?: string } | null): Promise<void> {
-  const record = await getTenantRecord(id);
-  if (!record) throw new Error("No such club");
-  const next: TenantRecord = { ...record };
-  if (paused) next.paused = paused;
-  else delete next.paused;
-  await saveRecord(next);
+  await changeRecord(id, (record) => {
+    const next: TenantRecord = { ...record };
+    if (paused) next.paused = paused;
+    else delete next.paused;
+    return next;
+  });
 }
 
+/** Change a club's contact email. */
 export async function setTenantEmail(id: string, email: string): Promise<void> {
-  const record = await getTenantRecord(id);
-  if (!record) throw new Error("No such club");
-  await saveRecord({ ...record, email });
+  await changeRecord(id, (record) => ({ ...record, email }));
 }
 
 // Password-reset links: a random token, valid for an hour and once only. Only

@@ -7,11 +7,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { clearBadge, isApnsToken } from "@/lib/apns";
 import { isFcmToken } from "@/lib/fcm";
+import { jsonBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => null)) as { token?: unknown } | null;
+  const body = (await jsonBody(req)) as { token?: unknown } | null;
   if (isFcmToken(body?.token) && !isApnsToken(body?.token)) return NextResponse.json({ ok: true });
   if (!isApnsToken(body?.token)) return NextResponse.json({ error: "That phone's token isn't right" }, { status: 400 });
   await clearBadge(body.token).catch(() => {});

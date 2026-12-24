@@ -20,6 +20,7 @@ import {
   type Passkey,
 } from "@/lib/passkeys";
 import { safeNext } from "@/lib/safeNext";
+import { jsonBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await jsonBody(req)) as Record<string, unknown> | null;
   const action = body?.action;
 
   if (action === "signin-options") {

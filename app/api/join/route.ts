@@ -20,6 +20,7 @@ import { cleanChildren, currentPerson, pickTeam, requestToJoinAsPerson } from "@
 import { getClub, getTeams } from "@/lib/settings";
 import { getTenant } from "@/lib/tenant";
 import { tenantExists } from "@/lib/tenants";
+import { jsonBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +48,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const tenant = await club();
   if (!tenant) return NextResponse.json({ error: "No club here" }, { status: 404 });
-  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await jsonBody(req)) as Record<string, unknown> | null;
   const code = typeof body?.code === "string" ? normaliseCode(body.code) : "";
 
   // a limited number of tries an hour from one place, so codes can't be guessed

@@ -10,7 +10,8 @@
 // The best trainer writes through to the season tallies in lib/statsStorage.ts,
 // the same way the match log's awards do, so the stats tracker, CSV and
 // presentation all read one set of totals.
-import { adjustPlayerStat } from "./statsStorage";
+import { STATS_KEY } from "./statsStorage";
+import { changeClubField } from "./atomic";
 import { getTeams } from "./settings";
 import { trainingOn, type Team, type TrainingSlot } from "./clubSettings";
 import { getKv } from "./kv";
@@ -33,13 +34,14 @@ export interface TrainingSession {
 }
 
 
-const KEY = "training";
+export const TRAINING_KEY = "training";
+const KEY = TRAINING_KEY;
 
 function keyFor(team: string, date: string) {
   return `${team}:${date}`;
 }
 
-function parse(value: unknown): TrainingSession {
+export function parseTraining(value: unknown): TrainingSession {
   const s =
     typeof value === "string"
       ? (JSON.parse(value) as TrainingSession)
@@ -81,7 +83,7 @@ async function listStored(): Promise<TrainingSession[]> {
   if (!kv) return [];
   const all = await kv.hgetall<Record<string, unknown>>(KEY);
   if (!all) return [];
-  return Object.values(all).map(parse);
+  return Object.values(all).map(parseTraining);
 }
 
 /**
@@ -107,21 +109,38 @@ export async function listTraining(): Promise<TrainingSession[]> {
   return [...sessions, ...stored.values()];
 }
 
-async function read(team: string, date: string): Promise<TrainingSession> {
-  const kv = await getKv();
-  const value = kv ? await kv.hget<unknown>(KEY, keyFor(team, date)) : null;
-  return value == null
-    ? { team, date, bestTrainerId: "", cancelled: false }
-    : parse(value);
-}
-
 /** What's kept of a session: not its times, which come from the schedule. */
 const stored = ({ team, date, bestTrainerId, cancelled }: TrainingSession) => ({ team, date, bestTrainerId, cancelled });
 
-async function write(session: TrainingSession): Promise<void> {
-  const kv = await getKv();
-  if (!kv) return;
-  await kv.hset(KEY, { [keyFor(session.team, session.date)]: JSON.stringify(stored(session)) });
+/**
+ * Change a session as it's stored now, moving its best trainer's tally in the
+ * same step (lib/atomic.ts), so two coaches at once can't undo each other.
+ */
+async function edit(team: string, date: string, change: (session: TrainingSession) => void): Promise<TrainingSession> {
+  const none = { team, date, bestTrainerId: "", cancelled: false };
+  const done: { session: TrainingSession } = { session: none };
+  await changeClubField(
+    KEY,
+    keyFor(team, date),
+    (raw) => {
+      const session = raw === null ? { ...none } : parseTraining(raw);
+      done.session = session;
+      const before = session.bestTrainerId;
+      change(session);
+      const after = session.bestTrainerId;
+      const value = JSON.stringify(stored(session));
+      const tallies =
+        before === after
+          ? []
+          : [
+              { playerId: before, stat: "bestTrainer", delta: -1 },
+              { playerId: after, stat: "bestTrainer", delta: 1 },
+            ].filter((t) => t.playerId);
+      return { value, tallies };
+    },
+    STATS_KEY,
+  );
+  return done.session;
 }
 
 /**
@@ -134,17 +153,12 @@ export async function setBestTrainer(
   date: string,
   playerId: string
 ): Promise<TrainingSession> {
-  const session = await read(team, date);
-  if (session.bestTrainerId === playerId) return session;
-  if (session.bestTrainerId) {
-    await adjustPlayerStat(session.bestTrainerId, "bestTrainer", -1);
-  }
-  if (playerId) await adjustPlayerStat(playerId, "bestTrainer", 1);
-  session.bestTrainerId = playerId;
-  // Naming a best trainer means the session went ahead.
-  if (playerId) session.cancelled = false;
-  await write(session);
-  return session;
+  return edit(team, date, (session) => {
+    if (session.bestTrainerId === playerId) return;
+    session.bestTrainerId = playerId;
+    // Naming a best trainer means the session went ahead.
+    if (playerId) session.cancelled = false;
+  });
 }
 
 /**
@@ -156,19 +170,10 @@ export async function setCancelled(
   date: string,
   cancelled: boolean
 ): Promise<TrainingSession> {
-  const session = await read(team, date);
-  if (cancelled && session.bestTrainerId) {
-    await adjustPlayerStat(session.bestTrainerId, "bestTrainer", -1);
-    session.bestTrainerId = "";
-  }
-  session.cancelled = cancelled;
-  await write(session);
-  return session;
-}
-
-/** The recorded sessions, for the season archive. */
-export async function listRecordedTraining(): Promise<TrainingSession[]> {
-  return listStored();
+  return edit(team, date, (session) => {
+    if (cancelled) session.bestTrainerId = "";
+    session.cancelled = cancelled;
+  });
 }
 
 /** Write a batch of sessions in one go (used when restoring a season). */
@@ -178,11 +183,4 @@ export async function writeTraining(sessions: TrainingSession[]): Promise<void> 
   const batch: Record<string, string> = {};
   for (const s of sessions) batch[keyFor(s.team, s.date)] = JSON.stringify(stored(s));
   await kv.hset(KEY, batch);
-}
-
-/** Empty the training log — the season archive keeps what it removes. */
-export async function clearTraining(): Promise<void> {
-  const kv = await getKv();
-  if (!kv) return;
-  await kv.del(KEY);
 }

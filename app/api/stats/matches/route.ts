@@ -33,6 +33,7 @@ import {
   CALLED_OFF,
   confirmResult,
   deleteMatch,
+  getMatch,
   listMatches,
   removeGoal,
   setAppearances,
@@ -48,13 +49,15 @@ import {
   type CalledOff,
   type MatchDetails,
 } from "@/lib/matchStorage";
-import { listPlayers } from "@/lib/statsStorage";
+import { getPlayer, listPlayers } from "@/lib/statsStorage";
 import { isCoach } from "@/lib/adminAuth";
 import { isTeam } from "@/lib/settings";
 import { isValidHolder } from "@/lib/cameraHolders";
 import type { FaFixture } from "@/lib/faFullTime";
 import { tellFamilies } from "@/lib/fixtureAlerts";
 import { getTenant } from "@/lib/tenant";
+import { jsonBody } from "@/lib/body";
+import { isDate, isTime } from "@/lib/dates";
 
 export const runtime = "nodejs";
 
@@ -63,6 +66,14 @@ const AWARD_ACTIONS: Record<string, AwardField> = {
   "set-potm": "potmId",
   "set-most-improved": "mostImprovedId",
 };
+
+const MAX_GOALS = 99;
+const isScore = (v: unknown) => (typeof v === "number" || typeof v === "string") && Number(v) <= MAX_GOALS;
+const badScore = () => NextResponse.json({ error: `Enter a score up to ${MAX_GOALS}` }, { status: 400 });
+
+const inSquad = async (id: string) => !!(await getPlayer(id));
+const notInSquad = () =>
+  NextResponse.json({ error: "That player isn't in the squad any more — refresh and try again" }, { status: 400 });
 
 async function isAuthorised(request: Request): Promise<boolean> {
   const { searchParams } = new URL(request.url);
@@ -82,10 +93,10 @@ export async function POST(request: Request) {
   if (!(await isAuthorised(request))) {
     return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
   }
-  const body = await request.json();
+  const body = await jsonBody(request);
   const team = String(body.team ?? "");
   if (body.action === "fa-sync") return faSync(team, body.fixtures);
-  const opponent = String(body.opponent ?? "").trim();
+  const opponent = String(body.opponent ?? "").trim().slice(0, 120);
   const date = String(body.date ?? "");
   const home = Boolean(body.home);
   const friendly = Boolean(body.friendly);
@@ -103,6 +114,13 @@ export async function POST(request: Request) {
     );
   }
 
+  if (!isDate(date)) {
+    return NextResponse.json({ error: "Pick the date" }, { status: 400 });
+  }
+  if (time && !isTime(time)) {
+    return NextResponse.json({ error: "Kick-off should look like 10:30" }, { status: 400 });
+  }
+
   const { saved, match } = await addMatch({ team, opponent, date, time, home, friendly, cup });
   return NextResponse.json({ success: true, saved, match });
 }
@@ -111,7 +129,7 @@ export async function PATCH(request: Request) {
   if (!(await isAuthorised(request))) {
     return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
   }
-  const body = await request.json();
+  const body = await jsonBody(request);
   const matchId = String(body.matchId ?? "");
   const action = String(body.action ?? "");
 
@@ -123,7 +141,7 @@ export async function PATCH(request: Request) {
   if (action === "edit") {
     const details: Partial<MatchDetails> = {};
     if ("opponent" in body) {
-      const opponent = String(body.opponent ?? "").trim();
+      const opponent = String(body.opponent ?? "").trim().slice(0, 120);
       if (!opponent) {
         return NextResponse.json({ error: "Opponent is required" }, { status: 400 });
       }
@@ -131,14 +149,14 @@ export async function PATCH(request: Request) {
     }
     if ("date" in body) {
       const date = String(body.date ?? "");
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      if (!isDate(date)) {
         return NextResponse.json({ error: "A date is required" }, { status: 400 });
       }
       details.date = date;
     }
     if ("time" in body) {
       const time = String(body.time ?? "");
-      if (time && !/^\d{2}:\d{2}$/.test(time)) {
+      if (time && !isTime(time)) {
         return NextResponse.json(
           { error: "Kick-off should look like 10:30" },
           { status: 400 }
@@ -162,6 +180,7 @@ export async function PATCH(request: Request) {
         { status: 400 }
       );
     }
+    if (!(await inSquad(scorerId)) || (assistId && !(await inSquad(assistId)))) return notInSquad();
     match = await addGoal(matchId, scorerId, assistId);
   } else if (action === "remove-goal") {
     const goalId = String(body.goalId ?? "");
@@ -170,8 +189,10 @@ export async function PATCH(request: Request) {
     }
     match = await removeGoal(matchId, goalId);
   } else if (action === "opponent-goals") {
+    if (!isScore(body.opponentGoals)) return badScore();
     match = await setOpponentGoals(matchId, body.opponentGoals);
   } else if (action === "our-goals") {
+    if (!isScore(body.ourGoals)) return badScore();
     const result = await setOurGoals(matchId, body.ourGoals);
     if (result === "below-credited") {
       return NextResponse.json(
@@ -184,7 +205,12 @@ export async function PATCH(request: Request) {
     }
     match = result;
   } else if (action === "set-appearances") {
-    const ids = Array.isArray(body.playerIds) ? body.playerIds.map(String) : [];
+    // the club's players, and anyone already down as playing who has left since
+    const known = new Set([
+      ...(await listPlayers()).map((p) => p.id),
+      ...((await getMatch(matchId))?.appearanceIds ?? []),
+    ]);
+    const ids = (Array.isArray(body.playerIds) ? body.playerIds.map(String) : []).filter((id: string) => known.has(id));
     match = await setAppearances(matchId, ids);
   } else if (action === "set-camera-holder") {
     const holder = String(body.holder ?? "");
@@ -212,7 +238,9 @@ export async function PATCH(request: Request) {
   } else if (action in AWARD_ACTIONS) {
     const field = AWARD_ACTIONS[action];
     // "" clears the award
-    match = await setAward(matchId, field, String(body.playerId ?? ""));
+    const playerId = String(body.playerId ?? "");
+    if (playerId && !(await inSquad(playerId))) return notInSquad();
+    match = await setAward(matchId, field, playerId);
   } else {
     return NextResponse.json({ error: "Unknown action" }, { status: 400 });
   }
@@ -260,8 +288,8 @@ async function faSync(team: string, raw: unknown) {
     .filter(
       (f) =>
         /^\d{1,12}$/.test(f.faId) &&
-        /^\d{4}-\d{2}-\d{2}$/.test(f.date) &&
-        (f.time === "" || /^\d{2}:\d{2}$/.test(f.time)) &&
+        isDate(f.date) &&
+        (f.time === "" || isTime(f.time)) &&
         f.opponent
     );
   const { moved, ...result } = await syncFaFixtures(team, fixtures);

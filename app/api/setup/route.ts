@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { currentPerson } from "@/lib/people";
 import { MANUAL_STEPS, changeSetup } from "@/lib/setupChecklist";
 import { getTenant } from "@/lib/tenant";
+import { jsonBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export async function POST(req: NextRequest) {
   if (!tenant || !me?.person || me.person.status !== "approved" || !me.person.roles.includes("admin")) {
     return NextResponse.json({ error: "Only the club's admins can do this" }, { status: 403 });
   }
-  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await jsonBody(req)) as Record<string, unknown> | null;
   const action = body?.action;
   const step = typeof body?.step === "string" ? body.step : "";
   if ((action === "tick" || action === "untick") && (MANUAL_STEPS as readonly string[]).includes(step)) {

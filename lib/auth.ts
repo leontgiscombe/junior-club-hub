@@ -14,6 +14,7 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from "crypto";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import type { NextResponse } from "next/server";
+import { changeValue } from "./atomic";
 import { SESSION_COOKIE, kvCall, sessionKey, hashToken, sessionUserId } from "./access";
 import { forgetPasskeys } from "./passkeys";
 import { rootDomain } from "./tenantHost";
@@ -56,6 +57,17 @@ const parse = <T,>(v: unknown): T | null => {
 
 export async function getUser(id: string): Promise<User | null> {
   return parse<User>(await kvCall(["GET", userKey(id)]));
+}
+
+/** Change an account as it's stored now, so another change to it isn't lost (lib/atomic.ts). */
+async function changeUser(id: string, change: (user: User) => User): Promise<User | null> {
+  const done: { user: User | null } = { user: null };
+  await changeValue(userKey(id), (stored) => {
+    const user = parse<User>(stored);
+    done.user = user && change(user);
+    return done.user ? JSON.stringify(done.user) : undefined;
+  });
+  return done.user;
 }
 
 async function userByEmail(email: string): Promise<User | null> {
@@ -110,29 +122,31 @@ export async function finishEmailChange(user: User, code: string): Promise<{ use
     const owner = await kvCall<string | null>(["HGET", USERS_BY_EMAIL, change.email]);
     if (owner !== user.id) return { error: "That email address already has an account" };
   }
-  const fresh = (await getUser(user.id)) ?? user;
-  const next: User = { ...fresh, email: change.email };
-  await kvCall(["SET", userKey(user.id), JSON.stringify(next)]);
-  await kvCall(["HDEL", USERS_BY_EMAIL, fresh.email]);
-  return { user: next, from: fresh.email };
+  let from = user.email;
+  const next = await changeUser(user.id, (fresh) => {
+    from = fresh.email;
+    return { ...fresh, email: change.email };
+  });
+  // their account was deleted meanwhile: the address is free again
+  if (!next) {
+    await kvCall(["HDEL", USERS_BY_EMAIL, change.email]);
+    return { error: "That account isn't there any more" };
+  }
+  if (from !== change.email) await kvCall(["HDEL", USERS_BY_EMAIL, from]);
+  return { user: next, from };
 }
 
 /** Their mobile number ("" takes it off). */
 export async function setUserPhone(id: string, phone: string): Promise<User | null> {
-  const user = await getUser(id);
-  if (!user) return null;
-  const next: User = { ...user, phone };
-  if (!phone) delete next.phone;
-  await kvCall(["SET", userKey(id), JSON.stringify(next)]);
-  return next;
+  return changeUser(id, (user) => {
+    const next: User = { ...user, phone };
+    if (!phone) delete next.phone;
+    return next;
+  });
 }
 
 export async function setUserName(id: string, name: string): Promise<User | null> {
-  const user = await getUser(id);
-  if (!user) return null;
-  const next = { ...user, name: name.trim().slice(0, 60) };
-  await kvCall(["SET", userKey(id), JSON.stringify(next)]);
-  return next;
+  return changeUser(id, (user) => ({ ...user, name: name.trim().slice(0, 60) }));
 }
 
 /**

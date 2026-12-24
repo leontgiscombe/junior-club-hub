@@ -10,6 +10,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isClubAdmin, isCoach } from "@/lib/adminAuth";
 import { DEFAULT_CLUB, cleanChanges, cleanTeams, withTrainingHistory } from "@/lib/clubSettings";
 import {
+  changeTeams,
   checkImage,
   getAllTeams,
   getClub,
@@ -18,12 +19,12 @@ import {
   saveClubChanges,
   saveImage,
   type ImageSlot,
-  saveTeams,
 } from "@/lib/settings";
 import { DEFAULT_TENANT, getTenant } from "@/lib/tenant";
 import { getTenantRecord, setTenantEmail, setTenantPassword } from "@/lib/tenants";
 import { readAccess } from "@/lib/access";
 import { PLANS, billingState, planDetail, planSummary, teamLimit } from "@/lib/billing";
+import { jsonBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 
@@ -78,7 +79,7 @@ export async function GET(req: NextRequest) {
 export async function PUT(req: NextRequest) {
   const refused = await adminOnly(req);
   if (refused) return refused;
-  const body = (await req.json().catch(() => null)) as
+  const body = (await jsonBody(req)) as
     | { changes?: unknown; teams?: unknown; account?: { email?: unknown; password?: unknown } }
     | null;
   try {
@@ -113,31 +114,38 @@ export async function PUT(req: NextRequest) {
       // a subscribed club's plan covers so many teams (lib/billing.ts): more needs the next plan up
       const here = await getTenant();
       const record = here && here !== DEFAULT_TENANT ? await getTenantRecord(here) : null;
-      const before = await getAllTeams();
-      if (record) {
-        const state = billingState(record.billing);
-        const live = teams.filter((t) => !t.archived).length;
-        // only adding teams past the plan is stopped: a club already over it
-        // (teams made in the free trial) can still rename and reschedule
-        if (live > teamLimit(state) && live > before.filter((t) => !t.archived).length && state.kind === "paid") {
-          return NextResponse.json(
-            { error: `The ${PLANS[state.plan].name} plan covers up to ${PLANS[state.plan].teams} teams. Move to the next plan up (Plans, on Home) to add more.` },
-            { status: 402 },
-          );
-        }
-      }
-      // A team is never dropped, only archived, so its kit sizes, stats,
-      // logs and subs stay put and it can be brought back.
-      const missing = before.filter((t) => !teams.some((n) => n.slug === t.slug));
-      if (missing.length) {
-        return NextResponse.json(
-          { error: `Archive ${missing.map((t) => t.name).join(", ")} instead of removing it` },
-          { status: 400 },
-        );
-      }
       // a change of training days applies from today, so past sessions stay as they were
       const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
-      await saveTeams(withTrainingHistory(teams, before, today));
+      // checked against the teams as they are when it saves: another admin may have just added one
+      const refusal: { answer: NextResponse | null } = { answer: null };
+      await changeTeams((before) => {
+        refusal.answer = null;
+        if (record) {
+          const state = billingState(record.billing);
+          const live = teams.filter((t) => !t.archived).length;
+          // only adding teams past the plan is stopped: a club already over it
+          // (teams made in the free trial) can still rename and reschedule
+          if (live > teamLimit(state) && live > before.filter((t) => !t.archived).length && state.kind === "paid") {
+            refusal.answer = NextResponse.json(
+              { error: `The ${PLANS[state.plan].name} plan covers up to ${PLANS[state.plan].teams} teams. Move to the next plan up (Plans, on Home) to add more.` },
+              { status: 402 },
+            );
+            return null;
+          }
+        }
+        // A team is never dropped, only archived, so its kit sizes, stats,
+        // logs and subs stay put and it can be brought back.
+        const missing = before.filter((t) => !teams.some((n) => n.slug === t.slug));
+        if (missing.length) {
+          refusal.answer = NextResponse.json(
+            { error: `Archive ${missing.map((t) => t.name).join(", ")} instead of removing it` },
+            { status: 400 },
+          );
+          return null;
+        }
+        return withTrainingHistory(teams, before, today);
+      });
+      if (refusal.answer) return refusal.answer;
     }
     if (body?.changes !== undefined) await saveClubChanges(cleanChanges(body.changes));
     return NextResponse.json(await snapshot());
@@ -149,7 +157,7 @@ export async function PUT(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const refused = await adminOnly(req);
   if (refused) return refused;
-  const body = (await req.json().catch(() => null)) as
+  const body = (await jsonBody(req)) as
     | { image?: unknown; width?: unknown; height?: unknown; slot?: unknown }
     | null;
   const slot = slotOf(body?.slot);

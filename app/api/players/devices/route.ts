@@ -10,6 +10,7 @@ import { CODE_MINUTES, isGuardianOf, listPlayerDevices, newPlayerCode, removePla
 import { overLimit } from "@/lib/rateLimit";
 import { listPlayers } from "@/lib/statsStorage";
 import { getTenant } from "@/lib/tenant";
+import { jsonBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => null)) as { id?: unknown } | null;
+  const body = (await jsonBody(req)) as { id?: unknown } | null;
   const id = typeof body?.id === "string" ? body.id : "";
   const who = await allowed(req, id);
   if (!who) return NextResponse.json({ error: "Only the child's parents or a coach can do this" }, { status: 403 });

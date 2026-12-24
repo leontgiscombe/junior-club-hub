@@ -12,6 +12,7 @@ import { getTeams } from "@/lib/settings";
 import { isPosition, listPlayers } from "@/lib/statsStorage";
 import { deletePlayerPhoto } from "@/lib/playerPhoto";
 import { requireTenant } from "@/lib/tenant";
+import { jsonBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +55,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
   }
   const tenant = await requireTenant();
-  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await jsonBody(req)) as Record<string, unknown> | null;
   if (!(await assignPlayerTeam(tenant, String(body?.id ?? ""), String(body?.team ?? "")))) {
     return NextResponse.json({ error: "Couldn't move that player — refresh and try again" }, { status: 400 });
   }
@@ -66,7 +67,7 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
   }
   const tenant = await requireTenant();
-  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await jsonBody(req)) as Record<string, unknown> | null;
   const name = typeof body?.name === "string" ? body.name.trim() : undefined;
   if (name !== undefined && !name) return NextResponse.json({ error: "Give them a name" }, { status: 400 });
   if (body && "position" in body && !isPosition(body.position)) {

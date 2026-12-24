@@ -18,6 +18,7 @@ import { finishSignIn, listPasskeys, signInOptions } from "@/lib/passkeys";
 import { overLimit } from "@/lib/rateLimit";
 import { getClub, isTeam } from "@/lib/settings";
 import { requireTenant } from "@/lib/tenant";
+import { jsonBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 const noStore = { headers: { "cache-control": "no-store" } };
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
   const off = await ready();
   if (off) return NextResponse.json({ error: off }, { status: 400 });
   const tenant = await requireTenant();
-  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await jsonBody(req)) as Record<string, unknown> | null;
 
   if (body?.action === "options") return NextResponse.json(await signInOptions(req), noStore);
 

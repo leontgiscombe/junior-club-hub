@@ -10,13 +10,14 @@ import { FEEDBACK_KINDS, addFeedback, type FeedbackKind } from "@/lib/feedback";
 import { operator } from "@/lib/legal";
 import { overLimit } from "@/lib/rateLimit";
 import { PLATFORM_NAME, getTenant } from "@/lib/tenant";
+import { jsonBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await jsonBody(req)) as Record<string, unknown> | null;
   const kind = (Object.keys(FEEDBACK_KINDS) as FeedbackKind[]).find((k) => k === body?.kind) ?? "question";
   const message = text(body?.message, 3000);
   if (message.length < 3) return NextResponse.json({ error: "Write your message first" }, { status: 400 });

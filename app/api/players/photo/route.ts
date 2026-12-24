@@ -11,6 +11,7 @@ import { currentPerson } from "@/lib/people";
 import { MAX_PLAYER_PHOTO_BYTES, deletePlayerPhoto, getPlayerPhoto, setPlayerPhoto } from "@/lib/playerPhoto";
 import { listPlayers } from "@/lib/statsStorage";
 import { getTenant } from "@/lib/tenant";
+import { jsonBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +40,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  const body = (await req.json().catch(() => null)) as { id?: unknown; image?: unknown } | null;
+  const body = (await jsonBody(req)) as { id?: unknown; image?: unknown } | null;
   const id = typeof body?.id === "string" ? body.id : "";
   if (!(await allowed(req, id))) return refused();
   if (!(await listPlayers()).some((p) => p.id === id)) return NextResponse.json({ error: "No such player" }, { status: 404 });

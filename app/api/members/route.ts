@@ -50,6 +50,7 @@ import { playerPhotoVersions } from "@/lib/playerPhoto";
 import { getTeams } from "@/lib/settings";
 import { getTenantRecord } from "@/lib/tenants";
 import { DEFAULT_TENANT, PLATFORM_NAME, platformUrl, requireTenant, rootDomain, tenantUrl } from "@/lib/tenant";
+import { jsonBody } from "@/lib/body";
 
 /** Roles only a club admin can give or take away. */
 const ADMIN_ROLES: Role[] = ["admin", "coach", "treasurer"];
@@ -120,7 +121,7 @@ export async function POST(req: NextRequest) {
   }
   const tenant = await requireTenant();
   const canAdmin = await isClubAdmin(key);
-  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await jsonBody(req)) as Record<string, unknown> | null;
   const action = body?.action;
   if (action === "approveChild" || action === "declineChild") {
     const teams = (await getTeams()).map((t) => ({ slug: t.slug, name: t.name }));

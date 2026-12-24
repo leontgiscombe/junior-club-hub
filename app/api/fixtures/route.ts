@@ -37,12 +37,12 @@ import { isCoachPerson, lineupSlots, squadOf } from "@/lib/fixtures";
 import { tellFamilies as tell } from "@/lib/fixtureAlerts";
 import { isKitColour } from "@/lib/kitColours";
 import { LINEUP_SIZES, isLineupFormation } from "@/lib/lineups";
+import { jsonBody } from "@/lib/body";
+import { isDate, isDateTime, isTime } from "@/lib/dates";
 
 export const runtime = "nodejs";
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const TIME = /^\d{2}:\d{2}$/;
 
 async function coach() {
   const tenant = await getTenant();
@@ -65,12 +65,12 @@ async function details(body: Record<string, unknown>, team: string): Promise<Par
   }
   if ("date" in body) {
     d.date = String(body.date ?? "");
-    if (!DATE.test(d.date)) return "Pick the date";
+    if (!isDate(d.date)) return "Pick the date";
   }
   for (const k of ["time", "meetTime"] as const) {
     if (k in body) {
       d[k] = String(body[k] ?? "");
-      if (d[k] && !TIME.test(d[k]!)) return k === "time" ? "Kick-off should look like 10:30" : "Meet time should look like 09:45";
+      if (d[k] && !isTime(d[k]!)) return k === "time" ? "Kick-off should look like 10:30" : "Meet time should look like 09:45";
     }
   }
   if ("type" in body) {
@@ -100,7 +100,7 @@ async function details(body: Record<string, unknown>, team: string): Promise<Par
   if ("notes" in body) d.notes = text(body.notes, 2000);
   if ("deadline" in body) {
     d.deadline = String(body.deadline ?? "");
-    if (d.deadline && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(d.deadline)) return "Pick a reply-by date and time";
+    if (d.deadline && !isDateTime(d.deadline)) return "Pick a reply-by date and time";
   }
   if ("invited" in body) {
     if (body.invited === null) d.invited = null;
@@ -142,7 +142,7 @@ async function laterInSeries(match: Match): Promise<Match[]> {
 export async function POST(request: Request) {
   const me = await coach();
   if (!me) return bad("Only coaches can add fixtures", 403);
-  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = (await jsonBody(request)) as Record<string, unknown>;
   const team = String(body.team ?? "");
   if (!(await isTeam(team))) return bad("Pick the team");
   const d = await details({ type: "home", ...body }, team);
@@ -193,7 +193,7 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   const me = await coach();
   if (!me) return bad("Only coaches can change fixtures", 403);
-  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = (await jsonBody(request)) as Record<string, unknown>;
   const match = await getMatch(String(body.matchId ?? ""));
   if (!match) return bad("That game isn't in the fixtures any more", 404);
   const action = String(body.action ?? "");

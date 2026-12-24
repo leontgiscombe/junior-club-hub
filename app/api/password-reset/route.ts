@@ -9,6 +9,7 @@ import { rawKv } from "@/lib/kv";
 import { sendResetEmail } from "@/lib/resetEmail";
 import { DEFAULT_TENANT, getTenant } from "@/lib/tenant";
 import { getTenantRecord, redeemResetToken, resetTokenTenant, setTenantPassword } from "@/lib/tenants";
+import { jsonBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,7 @@ export async function POST(req: NextRequest) {
       { status: 400 },
     );
   }
-  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await jsonBody(req)) as Record<string, unknown> | null;
   const action = body?.action;
 
   if (action === "request") {

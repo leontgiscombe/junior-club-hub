@@ -19,6 +19,7 @@ import {
   type Person,
   type Role,
 } from "./access";
+import { changeField } from "./atomic";
 import { getAllTeamsFor, getTeams } from "./settings";
 import { financeKeys } from "./financeStorage";
 import { keyPrefix } from "./kv";
@@ -58,9 +59,53 @@ export function cleanChildren(input: unknown, teams: TeamRef[]): Child[] {
   return out;
 }
 
-async function save(tenant: string, person: Person): Promise<void> {
-  await kvCall(["HSET", peopleKey(tenant), person.userId, JSON.stringify(person)]);
-  await kvCall(["SADD", userClubsKey(person.userId), tenant]);
+/**
+ * Change a person's record as it's stored now (null: they've none), so nobody
+ * else's change to it is lost (lib/atomic.ts). `change` gives the new record,
+ * or undefined to leave it; it may be asked again if they changed meanwhile.
+ * The record as it ended up.
+ */
+export async function changePerson(
+  tenant: string,
+  userId: string,
+  change: (person: Person | null) => Person | undefined | Promise<Person | undefined>,
+): Promise<Person | null> {
+  const done: { person: Person | null } = { person: null };
+  const saved = await changeField(peopleKey(tenant), userId, async (stored) => {
+    const before = stored === null ? null : (JSON.parse(stored) as Person);
+    const next = await change(before);
+    done.person = next ?? before;
+    return next && JSON.stringify(next);
+  });
+  if (saved) await kvCall(["SADD", userClubsKey(userId), tenant]);
+  return done.person;
+}
+
+/** The same, for each of the club's people `needs` picks out. */
+async function changePeople(tenant: string, needs: (person: Person) => boolean, change: (person: Person) => Person): Promise<void> {
+  for (const { userId } of (await listPeople(tenant)).filter(needs)) {
+    await changePerson(tenant, userId, (person) => (person && needs(person) ? change(person) : undefined));
+  }
+}
+
+/**
+ * New squad players for a parent's children, each added once however many
+ * times the parent's record has to be tried (changePerson). `tidy` takes out
+ * any the record didn't end up with: another coach approved them first.
+ */
+function newPlayers() {
+  const made = new Map<string, string>();
+  return {
+    async idFor(childId: string, player: { team: string; name: string }): Promise<string> {
+      const id = made.get(childId) ?? (await addPlayer(player)).player.id;
+      made.set(childId, id);
+      return id;
+    },
+    async tidy(person: Person | null): Promise<void> {
+      const kept = new Set(person ? childrenOf(person).map((c) => c.playerId) : []);
+      for (const id of made.values()) if (!kept.has(id)) await deletePlayer(id);
+    },
+  };
 }
 
 /**
@@ -76,22 +121,20 @@ export async function personFor(tenant: string, user: User): Promise<Person | nu
     if (record && record.email.toLowerCase() === user.email) {
       const now = new Date().toISOString();
       const ownTeam = !person?.team && record.ownerTeam ? (await getAllTeamsFor(tenant)).find((t) => t.slug === record.ownerTeam) : undefined;
-      const owner: Person = {
-        ...(person ?? { createdAt: now }),
+      return changePerson(tenant, user.id, (here) => ({
+        ...(here ?? { createdAt: now }),
         ...(ownTeam ? { team: { slug: ownTeam.slug, name: ownTeam.name } } : {}),
         userId: user.id,
-        name: person?.name || user.name || "Club admin",
+        name: here?.name || user.name || "Club admin",
         email: user.email,
-        roles: [...new Set<Role>(["admin", ...(person?.roles ?? [])])],
+        roles: [...new Set<Role>(["admin", ...(here?.roles ?? [])])],
         status: "approved",
         decidedAt: now,
-      };
-      await save(tenant, owner);
-      return owner;
+      }));
     }
   }
   // invited by email: in, with the invited roles (even if they'd already asked to join)
-  if (person?.status !== "approved") return (await redeemInvite(tenant, user, person)) ?? person;
+  if (person?.status !== "approved") return (await redeemInvite(tenant, user)) ?? person;
   return person;
 }
 
@@ -126,11 +169,11 @@ export async function cancelInvite(tenant: string, email: string): Promise<void>
 }
 
 /** The first time an invited person signs in: they're in, with the roles they were invited with. */
-async function redeemInvite(tenant: string, user: User, existing: Person | null): Promise<Person | null> {
+async function redeemInvite(tenant: string, user: User): Promise<Person | null> {
   const invite = parseInvite(await kvCall(["HGET", invitesKey(tenant), user.email]));
   if (!invite) return null;
   const now = new Date().toISOString();
-  const person: Person = {
+  const person = await changePerson(tenant, user.id, (existing) => ({
     ...(existing ?? {}),
     userId: user.id,
     email: user.email,
@@ -141,13 +184,12 @@ async function redeemInvite(tenant: string, user: User, existing: Person | null)
     note: `Invited by ${invite.invitedBy}`,
     createdAt: existing?.createdAt ?? now,
     decidedAt: now,
-  };
-  await save(tenant, person);
+  }));
   await cancelInvite(tenant, user.email);
   // a new account takes the name they were invited with, so it's theirs everywhere
   if (!user.name && invite.name) await setUserName(user.id, invite.name).catch(() => null);
   // a parent who'd already listed children: they join the squad, as on any approval
-  if (childrenOf(person).length) {
+  if (person && childrenOf(person).length) {
     await addChildrenToSquad(tenant, user.id, {});
     return (await readPerson(tenant, user.id)) ?? person;
   }
@@ -183,8 +225,8 @@ export async function requestToJoinAsPerson(
     ...(details.note ? { note: details.note } : {}),
     createdAt: new Date().toISOString(),
   };
-  await save(tenant, person);
-  return person;
+  // a coach may have let them in meanwhile: they stay as they are
+  return (await changePerson(tenant, user.id, (now) => (now?.status === "approved" ? undefined : person))) ?? person;
 }
 
 export async function listPeople(tenant: string): Promise<Person[]> {
@@ -205,16 +247,16 @@ export async function decidePerson(
   action: "approve" | "roles" | "decline" | "remove",
   roles: Role[] = [],
 ): Promise<boolean> {
-  const person = await readPerson(tenant, userId);
-  if (!person) return false;
+  if (!(await readPerson(tenant, userId))) return false;
   if (action === "remove") {
     await leaveClub(tenant, userId);
     return true;
   }
-  const now = new Date().toISOString();
-  if (action === "decline") await save(tenant, { ...person, status: "declined", roles: [], decidedAt: now });
-  else await save(tenant, { ...person, status: "approved", roles: [...new Set(roles)], decidedAt: now });
-  return true;
+  const decision =
+    action === "decline"
+      ? { status: "declined" as const, roles: [] }
+      : { status: "approved" as const, roles: [...new Set(roles)] };
+  return !!(await changePerson(tenant, userId, (p) => (p ? { ...p, ...decision, decidedAt: new Date().toISOString() } : undefined)));
 }
 
 /**
@@ -230,50 +272,53 @@ export async function updatePerson(
   change: { team?: TeamRef | null; children?: Child[] },
   opts: { byCoach?: boolean } = {},
 ): Promise<Person | null> {
-  const person = await readPerson(tenant, userId);
-  if (!person) return null;
-  const next: Person = { ...person };
-  if (change.team === null) delete next.team;
-  else if (change.team) next.team = change.team;
-  if (change.children) {
-    const before = new Map(childrenOf(person).map((c) => [c.id, c]));
-    const out: Child[] = [];
-    for (const c of change.children) {
-      const old = before.get(c.id);
-      if (old?.playerId) {
-        let team = old.team;
-        if (opts.byCoach && c.team?.slug !== old.team?.slug) {
-          await setPlayerTeam(old.playerId, c.team?.slug ?? "");
-          team = c.team;
+  const added = newPlayers();
+  const saved = await changePerson(tenant, userId, async (person) => {
+    if (!person) return undefined;
+    const next: Person = { ...person };
+    if (change.team === null) delete next.team;
+    else if (change.team) next.team = change.team;
+    if (change.children) {
+      const before = new Map(childrenOf(person).map((c) => [c.id, c]));
+      const out: Child[] = [];
+      for (const c of change.children) {
+        const old = before.get(c.id);
+        if (old?.playerId) {
+          let team = old.team;
+          if (opts.byCoach && c.team?.slug !== old.team?.slug) {
+            await setPlayerTeam(old.playerId, c.team?.slug ?? "");
+            team = c.team;
+          }
+          out.push({ id: old.id, name: c.name, playerId: old.playerId, ...(team ? { team } : {}) });
+        } else if (person.status === "approved" && !opts.byCoach) {
+          // a parent adding a child (or changing one still waiting): a coach approves it first
+          const requestedTeam = c.team ?? old?.requestedTeam;
+          out.push({ id: c.id, name: c.name, pending: true, ...(requestedTeam ? { requestedTeam } : {}) });
+        } else if (person.status === "approved") {
+          const team = opts.byCoach ? c.team : undefined;
+          const playerId = await added.idFor(c.id, { team: team?.slug ?? "", name: c.name });
+          out.push({
+            id: c.id,
+            name: c.name,
+            playerId,
+            ...(team ? { team } : {}),
+            ...(!opts.byCoach && c.team ? { requestedTeam: c.team } : {}),
+          });
+        } else {
+          // still waiting for approval: their team is the parent's request
+          out.push({ id: c.id, name: c.name, ...(c.team ? { team: c.team } : {}) });
         }
-        out.push({ id: old.id, name: c.name, playerId: old.playerId, ...(team ? { team } : {}) });
-      } else if (person.status === "approved" && !opts.byCoach) {
-        // a parent adding a child (or changing one still waiting): a coach approves it first
-        const requestedTeam = c.team ?? old?.requestedTeam;
-        out.push({ id: c.id, name: c.name, pending: true, ...(requestedTeam ? { requestedTeam } : {}) });
-      } else if (person.status === "approved") {
-        const team = opts.byCoach ? c.team : undefined;
-        const { player } = await addPlayer({ team: team?.slug ?? "", name: c.name });
-        out.push({
-          id: c.id,
-          name: c.name,
-          playerId: player.id,
-          ...(team ? { team } : {}),
-          ...(!opts.byCoach && c.team ? { requestedTeam: c.team } : {}),
-        });
-      } else {
-        // still waiting for approval: their team is the parent's request
-        out.push({ id: c.id, name: c.name, ...(c.team ? { team: c.team } : {}) });
       }
+      next.children = out;
+      // the one child typed before children were listed is now in the list
+      delete next.child;
+      // a parent's team is their children's — unless they also coach (or play), when it's the team they coach
+      if (!hasOwnTeam(next)) delete next.team;
     }
-    next.children = out;
-    // the one child typed before children were listed is now in the list
-    delete next.child;
-    // a parent's team is their children's — unless they also coach (or play), when it's the team they coach
-    if (!hasOwnTeam(next)) delete next.team;
-  }
-  await save(tenant, next);
-  return next;
+    return next;
+  });
+  await added.tidy(saved);
+  return saved;
 }
 
 /**
@@ -282,33 +327,36 @@ export async function updatePerson(
  * new player in the team the parent chose.
  */
 export async function addChildrenToSquad(tenant: string, userId: string, links: Record<string, string>): Promise<void> {
-  const person = await readPerson(tenant, userId);
-  if (!person) return;
-  const kids = childrenOf(person);
-  if (!kids.length || kids.every((c) => c.playerId)) return;
+  const waiting = (p: Person | null): p is Person => !!p && childrenOf(p).some((c) => !c.playerId);
+  if (!waiting(await readPerson(tenant, userId))) return;
   const [players, teams] = await Promise.all([listPlayers(), getTeams()]);
   const teamRef = (slug: string) => {
     const t = teams.find((x) => x.slug === slug);
     return t ? { slug: t.slug, name: t.name } : undefined;
   };
-  const out: Child[] = [];
-  for (const c of kids) {
-    if (c.playerId) {
-      out.push(c);
-      continue;
+  const added = newPlayers();
+  const saved = await changePerson(tenant, userId, async (person) => {
+    if (!waiting(person)) return undefined;
+    const out: Child[] = [];
+    for (const c of childrenOf(person)) {
+      if (c.playerId) {
+        out.push(c);
+        continue;
+      }
+      const existing = players.find((p) => p.id === links[c.id]);
+      if (existing) {
+        const team = teamRef(existing.team);
+        out.push({ id: c.id, name: c.name, playerId: existing.id, ...(team ? { team } : {}) });
+      } else {
+        const playerId = await added.idFor(c.id, { team: c.team?.slug ?? "", name: c.name });
+        out.push({ id: c.id, name: c.name, playerId, ...(c.team ? { team: c.team } : {}) });
+      }
     }
-    const existing = players.find((p) => p.id === links[c.id]);
-    if (existing) {
-      const team = teamRef(existing.team);
-      out.push({ id: c.id, name: c.name, playerId: existing.id, ...(team ? { team } : {}) });
-    } else {
-      const { player } = await addPlayer({ team: c.team?.slug ?? "", name: c.name });
-      out.push({ id: c.id, name: c.name, playerId: player.id, ...(c.team ? { team: c.team } : {}) });
-    }
-  }
-  const next: Person = { ...person, children: out };
-  delete next.child;
-  await save(tenant, next);
+    const next: Person = { ...person, children: out };
+    delete next.child;
+    return next;
+  });
+  await added.tidy(saved);
 }
 
 /**
@@ -322,35 +370,43 @@ export async function decideChild(
   childId: string,
   answer: { approve: true; link?: string; team?: TeamRef } | { approve: false },
 ): Promise<boolean> {
-  const person = await readPerson(tenant, userId);
-  if (!person) return false;
-  const kids = childrenOf(person);
-  const child = kids.find((c) => c.id === childId && c.pending);
-  if (!child) return false;
-  let out: Child[];
-  if (!answer.approve) {
-    out = kids.filter((c) => c.id !== childId);
-  } else {
-    const players = await listPlayers();
-    const existing = answer.link ? players.find((p) => p.id === answer.link) : undefined;
-    let playerId: string;
-    let team: TeamRef | undefined;
-    if (existing) {
-      playerId = existing.id;
-      const teams = await getTeams();
-      const t = teams.find((x) => x.slug === existing.team);
-      team = t ? { slug: t.slug, name: t.name } : undefined;
+  const added = newPlayers();
+  let decided = false;
+  const saved = await changePerson(tenant, userId, async (person) => {
+    decided = false;
+    if (!person) return undefined;
+    const kids = childrenOf(person);
+    const child = kids.find((c) => c.id === childId && c.pending);
+    if (!child) return undefined;
+    let out: Child[];
+    if (!answer.approve) {
+      out = kids.filter((c) => c.id !== childId);
     } else {
-      team = answer.team;
-      playerId = (await addPlayer({ team: team?.slug ?? "", name: child.name })).player.id;
+      const players = await listPlayers();
+      const existing = answer.link ? players.find((p) => p.id === answer.link) : undefined;
+      let playerId: string;
+      let team: TeamRef | undefined;
+      if (existing) {
+        playerId = existing.id;
+        const teams = await getTeams();
+        const t = teams.find((x) => x.slug === existing.team);
+        team = t ? { slug: t.slug, name: t.name } : undefined;
+      } else {
+        team = answer.team;
+        playerId = await added.idFor(childId, { team: team?.slug ?? "", name: child.name });
+      }
+      out = kids.map((c) => (c.id === childId ? { id: c.id, name: c.name, playerId, ...(team ? { team } : {}) } : c));
     }
-    out = kids.map((c) => (c.id === childId ? { id: c.id, name: c.name, playerId, ...(team ? { team } : {}) } : c));
-  }
-  const next: Person = { ...person, children: out };
-  delete next.child;
-  await save(tenant, next);
-  return true;
+    const next: Person = { ...person, children: out };
+    delete next.child;
+    decided = true;
+    return next;
+  });
+  await added.tidy(saved);
+  return decided;
 }
+
+const hasPlayer = (playerId: string) => (person: Person) => childrenOf(person).some((c) => c.playerId === playerId);
 
 /** Take a player out of the squad, and off their parents' lists of children. */
 export async function deleteSquadPlayer(tenant: string, playerId: string): Promise<void> {
@@ -359,13 +415,11 @@ export async function deleteSquadPlayer(tenant: string, playerId: string): Promi
   await removeAllPlayerDevices(tenant, playerId);
   await removeCare(tenant, playerId);
   await clearRemoval(tenant, playerId);
-  for (const person of await listPeople(tenant)) {
-    const kids = childrenOf(person);
-    if (!kids.some((c) => c.playerId === playerId)) continue;
-    const next: Person = { ...person, children: kids.filter((c) => c.playerId !== playerId) };
+  await changePeople(tenant, hasPlayer(playerId), (person) => {
+    const next: Person = { ...person, children: childrenOf(person).filter((c) => c.playerId !== playerId) };
     delete next.child;
-    await save(tenant, next);
-  }
+    return next;
+  });
 }
 
 /** Put a squad player in a team (the club's decision), and update the parent's record to match. */
@@ -374,17 +428,15 @@ export async function assignPlayerTeam(tenant: string, playerId: string, slug: s
   const team = teams.find((t) => t.slug === slug);
   if (slug && !team) return false;
   if (!(await setPlayerTeam(playerId, slug))) return false;
-  for (const person of await listPeople(tenant)) {
-    const kids = childrenOf(person);
-    if (!kids.some((c) => c.playerId === playerId)) continue;
-    const children = kids.map((c) => {
+  await changePeople(tenant, hasPlayer(playerId), (person) => ({
+    ...person,
+    children: childrenOf(person).map((c) => {
       if (c.playerId !== playerId) return c;
       const updated: Child = { id: c.id, name: c.name, playerId };
       if (team) updated.team = { slug: team.slug, name: team.name };
       return updated;
-    });
-    await save(tenant, { ...person, children });
-  }
+    }),
+  }));
   return true;
 }
 
@@ -401,11 +453,10 @@ export async function editSquadPlayer(
   const name = change.name?.trim().slice(0, 60);
   if (!(await updatePlayer(playerId, { ...(name ? { name } : {}), ...(change.position ? { position: change.position } : {}) }))) return false;
   if (!name) return true;
-  for (const person of await listPeople(tenant)) {
-    const kids = childrenOf(person);
-    if (!kids.some((c) => c.playerId === playerId && c.name !== name)) continue;
-    await save(tenant, { ...person, children: kids.map((c) => (c.playerId === playerId ? { ...c, name } : c)) });
-  }
+  await changePeople(tenant, hasPlayer(playerId), (person) => ({
+    ...person,
+    children: childrenOf(person).map((c) => (c.playerId === playerId ? { ...c, name } : c)),
+  }));
   return true;
 }
 
