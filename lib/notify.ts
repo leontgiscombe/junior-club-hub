@@ -309,10 +309,10 @@ export async function notifyFaResults(
     if (!game || !people.length) return 0;
     const many = request.games.length > 1;
     const body = many
-      ? `${request.teamName} have ${request.games.length} results not marked as sent to FA Full-Time.`
+      ? `${request.teamName} have ${request.games.length} results not marked as sent to FA Full-Time.${request.games.some((g) => !g.logged) ? " If one was called off, mark it as postponed." : ""}`
       : game.logged
         ? `${request.teamName} v ${game.opponent} isn't marked as sent to FA Full-Time.`
-        : `${request.teamName} v ${game.opponent} has no score yet. Log it, then send it to FA Full-Time.`;
+        : `${request.teamName} v ${game.opponent} has no score yet. Log it, then send it to FA Full-Time. If it was called off, mark it as postponed.`;
     await pushTo(tenant, people, 0, "Full-Time result", {
       title: many ? "Results to send" : "Result to send",
       body: `${body} Tap to open it.`,
