@@ -439,8 +439,8 @@ export default function HelpManual() {
             <li>Tap <B>I&apos;ve Sent It</B>. If the score changes afterwards, the hub asks you to send it again.</li>
           </Steps>
           <p>
-            Not marked as sent by the next morning? The team&apos;s coaches get one alert. It isn&apos;t early enough
-            for a league that wants results the same day. An admin can turn just the
+            Not marked as sent three hours after kick-off? The team&apos;s coaches get one alert that day. A game
+            that would mean an alert after 10pm, or one with no kick-off time, waits until the next morning. An admin can turn just the
             alert off in Settings → Teams, under the team&apos;s Full-Time code. If your team doesn&apos;t send results at
             all, a coach can tap <B>Change how results are sent</B> and pick <B>Don&apos;t send results</B>, which stops the alerts too.
           </p>

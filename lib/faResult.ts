@@ -2,7 +2,7 @@
 // for another app to send one, so a coach still does: by answering the text it
 // sends them, or on its website or the FA's Matchday app. The hub gets it ready
 // (app/components/FaResult.tsx), remembers what was sent, and reminds the
-// team's coaches about a game not sent by the next morning
+// team's coaches about a game not sent a few hours after kick-off
 // (app/api/cron-fixtures). No server-only imports.
 import type { Match } from "./matchStorage";
 
@@ -20,16 +20,22 @@ export const onFullTime = (m: Pick<Match, "faId" | "calledOff" | "kind">): boole
 export const isFaSent = (m: Game): boolean => m.resultLogged && m.faSent === faScore(m);
 
 const REMIND_DAYS = 3;
-const daysBetween = (from: string, to: string) => (Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000;
+const REMIND_HOURS = 3;
+
+/** Whether it's a time of day to remind anyone: 9am to 10pm. A later one waits for the morning. */
+export const remindingHours = (now: string): boolean => now.slice(11) >= "09:00" && now.slice(11) < "22:00";
 
 /**
- * Whether the coaches should be reminded today that Full-Time hasn't had this
- * game's result: from the day after it, for a few days only (so switching a
- * team on doesn't bring up old games), and once for each date it's had.
+ * Whether the coaches should be reminded now ("YYYY-MM-DDTHH:MM", UK time)
+ * that Full-Time hasn't had this game's result: from three hours after
+ * kick-off (the next day, for a game with no time), for a few days only (so
+ * switching a team on doesn't bring up old games), and once for each date it's had.
  */
-export function faReminderDue(m: Game & Pick<Match, "date" | "faGone" | "dateTbc" | "faRemindedFor">, today: string): boolean {
-  const days = daysBetween(m.date, today);
-  return onFullTime(m) && !m.faGone && !m.dateTbc && !isFaSent(m) && m.faRemindedFor !== m.date && days >= 1 && days <= REMIND_DAYS;
+export function faReminderDue(m: Game & Pick<Match, "date" | "time" | "faGone" | "dateTbc" | "faRemindedFor">, now: string): boolean {
+  if (!onFullTime(m) || m.faGone || m.dateTbc || isFaSent(m) || m.faRemindedFor === m.date) return false;
+  // both are UK clock times, so they're compared as if in one zone
+  const hours = (Date.parse(`${now}:00Z`) - Date.parse(`${m.date}T${m.time || "00:00"}:00Z`)) / 3_600_000;
+  return hours >= (m.time ? REMIND_HOURS : 24) && hours < (REMIND_DAYS + 1) * 24;
 }
 
 /** How a league wants the text answered: most just the score, but Full-Time's text says which. */
