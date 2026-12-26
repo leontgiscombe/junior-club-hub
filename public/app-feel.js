@@ -64,7 +64,7 @@
   var reduced = matchMedia("(prefers-reduced-motion: reduce)");
   history.back = function () {
     if (!document.startViewTransition || reduced.matches || root.dataset.nav !== "back") return historyBack();
-    document.startViewTransition(function () {
+    var slide = document.startViewTransition(function () {
       return new Promise(function (resolve) {
         var settled = false;
         var finish = function () { if (!settled) { settled = true; obs.disconnect(); resolve(); } };
@@ -78,6 +78,9 @@
         historyBack();
       });
     });
+    // a page that had to be fetched starts its own slide, which takes over
+    // from this one: the browser reports that as an error, but nothing's wrong
+    slide.ready.catch(function () {});
   };
 
   // ---- the indicators, drawn once ----
