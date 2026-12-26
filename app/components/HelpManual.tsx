@@ -433,7 +433,7 @@ export default function HelpManual() {
             ready. This shows for games that came from Full-Time, in <B>Step 4 – Check</B> once there&apos;s a score.
           </p>
           <Steps>
-            <li><B>By text:</B> wait for Full-Time&apos;s text and see how it asks you to answer. Pick that style, add your team&apos;s code if the text gives one (it&apos;s remembered on your phone), then tap <B>Copy</B> and paste it as your reply. The home side&apos;s score is always first.</li>
+            <li><B>By text:</B> wait for Full-Time&apos;s text about the game. The first time, copy the number it came from into the box, and change the reply style if your league wants more than the score; your phone remembers both. Then tap <B>Open Messages</B> and send the reply it fills in. The home side&apos;s score is always first.</li>
             <li><B>On the website or Matchday app:</B> tap <B>Copy Match Details</B> for the scorers, assists and who played, and <B>Open Full-Time</B> to fill them in.</li>
             <li>Tap <B>I&apos;ve Sent It</B>. If the score changes afterwards, the hub asks you to send it again.</li>
           </Steps>

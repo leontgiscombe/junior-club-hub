@@ -1,13 +1,13 @@
 "use client";
 
 // Sending a logged result to FA Full-Time, in the Match Log's last step: the
-// answer to Full-Time's text ready to copy, or the details for its website,
-// and a tick once it's gone (lib/faResult.ts). How the league wants the text,
-// and the team's code in it, are kept on the coach's own phone.
+// answer to Full-Time's text ready to send, or the details for its website,
+// and a tick once it's gone (lib/faResult.ts). The number Full-Time texts from
+// and how the league wants the answer are kept on the coach's own phone.
 import { useEffect, useState } from "react";
 import { CLUB } from "@/club.config";
 import type { Match } from "@/lib/matchStorage";
-import { faDetails, faScore, faText, isFaSent, TEXT_STYLES, type TextStyle } from "@/lib/faResult";
+import { faDetails, faScore, faText, isFaSent, smsLink, TEXT_STYLES, type TextStyle } from "@/lib/faResult";
 
 const FULL_TIME = "https://fulltime-admin.thefa.com/";
 
@@ -22,25 +22,36 @@ export default function FaResult({ match, teamName, playerName, busy, onSent }: 
   onSent: (score: string) => void;
 }) {
   const storageKey = `${CLUB.storagePrefix}:fa-text:${match.team}`;
-  const [style, setStyle] = useState<TextStyle>("result-code");
+  const [style, setStyle] = useState<TextStyle>("score");
   const [code, setCode] = useState("");
+  const [number, setNumber] = useState("");
+  // the text's set-up: open until there's a number to send to
+  const [settingUp, setSettingUp] = useState(false);
   const [copied, setCopied] = useState("");
   const [failed, setFailed] = useState(false);
 
   // read after mount, so the server's page and the first render here agree
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
+    let hasNumber = false;
     try {
       const saved = JSON.parse(window.localStorage.getItem(storageKey) ?? "{}");
       if (TEXT_STYLES.some((s) => s.id === saved.style)) setStyle(saved.style);
       if (typeof saved.code === "string") setCode(saved.code);
+      if (typeof saved.number === "string") {
+        setNumber(saved.number);
+        hasNumber = !!smsLink(saved.number, "");
+      }
     } catch {}
+    setSettingUp(!hasNumber);
   }, [storageKey]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  const remember = (next: { style: TextStyle; code: string }) => {
+  const remember = (change: { style?: TextStyle; code?: string; number?: string }) => {
+    const next = { style, code, number, ...change };
     setStyle(next.style);
     setCode(next.code);
+    setNumber(next.number);
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(next));
     } catch {}
@@ -58,6 +69,7 @@ export default function FaResult({ match, teamName, playerName, busy, onSent }: 
 
   const score = faScore(match);
   const text = faText(score, style, code);
+  const messages = smsLink(number, text);
   const field = "min-w-0 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-400 dark:bg-[#1c1c1e] dark:text-gray-50 dark:border-white/15";
   const plain = "min-h-10 cursor-pointer rounded-xl bg-gray-100 px-3 py-2 text-center text-sm font-semibold text-gray-800 dark:bg-white/10 dark:text-gray-100";
   const heading = "text-xs font-bold text-gray-700 dark:text-gray-200";
@@ -91,33 +103,66 @@ export default function FaResult({ match, teamName, playerName, busy, onSent }: 
       <div className="flex flex-col gap-2">
         <p className={heading}>By text</p>
         <p className="text-xs text-gray-500 dark:text-gray-400">
-          Wait for Full-Time&apos;s text, check how it asks you to answer, then paste this as your reply. The home score goes first.
+          Once Full-Time has texted you about this game, reply with this. The home score goes first.
         </p>
-        <div className="flex flex-col gap-2">
-          <select value={style} onChange={(e) => remember({ style: e.target.value as TextStyle, code })} aria-label="How your league wants the text" className={`${field} w-full`}>
-            {TEXT_STYLES.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-          <input
-            value={code}
-            onChange={(e) => remember({ style, code: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })}
-            maxLength={12}
-            autoCapitalize="characters"
-            autoCorrect="off"
-            placeholder="Your team's code, if the text gives one"
-            aria-label="Your team's code, from Full-Time's text"
-            className={`${field} w-full`}
-          />
-        </div>
         <div className="flex items-center gap-2 rounded-xl bg-gray-50 p-2 pl-4 dark:bg-white/5">
-          <span className="min-w-0 flex-1 select-all break-words font-mono font-bold text-gray-900 dark:text-gray-50">{text}</span>
-          <button onClick={() => copy(text, "text")} className="min-h-10 shrink-0 cursor-pointer rounded-xl bg-green-600 px-4 text-sm font-bold text-white hover:bg-green-700">
+          <span className="min-w-0 flex-1 select-all break-words text-lg font-extrabold tabular-nums text-gray-900 dark:text-gray-50">{text}</span>
+          <button
+            onClick={() => copy(text, "text")}
+            className={`min-h-10 shrink-0 cursor-pointer rounded-xl px-4 text-sm font-bold ${messages ? "text-green-700 dark:text-green-400" : "bg-green-600 text-white hover:bg-green-700"}`}
+          >
             {copied === "text" ? "Copied" : "Copy"}
           </button>
         </div>
+        {messages && (
+          <a href={messages} className="grid min-h-11 place-items-center rounded-xl bg-green-600 px-4 text-sm font-bold text-white hover:bg-green-700">
+            Open Messages
+          </a>
+        )}
+        {!settingUp ? (
+          <button onClick={() => setSettingUp(true)} className="cursor-pointer self-start text-xs font-semibold text-gray-500 underline dark:text-gray-400">
+            Change the number or reply style
+          </button>
+        ) : (
+          <>
+            <label className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+              Number Full-Time texts you from
+              <input
+                type="tel"
+                value={number}
+                onChange={(e) => remember({ number: e.target.value })}
+                maxLength={20}
+                autoComplete="off"
+                placeholder="Copy it from the text"
+                className={`${field} mt-1 w-full font-normal`}
+              />
+              <span className="mt-1 block font-normal">Add it once and this device opens Messages with the reply filled in.</span>
+            </label>
+            <label className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+              How the text asks you to reply
+              <select value={style} onChange={(e) => remember({ style: e.target.value as TextStyle })} className={`${field} mt-1 w-full font-normal`}>
+                {TEXT_STYLES.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {style !== "score" && (
+              <label className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+                Your team&apos;s code, from the text
+                <input
+                  value={code}
+                  onChange={(e) => remember({ code: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })}
+                  maxLength={12}
+                  autoCapitalize="characters"
+                  autoCorrect="off"
+                  className={`${field} mt-1 w-full font-normal`}
+                />
+              </label>
+            )}
+          </>
+        )}
       </div>
 
       <div className="flex flex-col gap-2">
