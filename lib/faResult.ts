@@ -41,6 +41,62 @@ export const TEXT_STYLES = [
 ] as const;
 export type TextStyle = (typeof TEXT_STYLES)[number]["id"];
 
+/** How a team's league takes results, shared by its coaches: "off" is a team that doesn't send them. */
+export const FA_WAYS = ["text", "website", "off"] as const;
+export type FaSetup = {
+  way: (typeof FA_WAYS)[number];
+  style: TextStyle;
+  /** the team's code, for the styles that want one */
+  code: string;
+  /** the number Full-Time texts from, or "" */
+  number: string;
+};
+
+/** A set-up as it can be stored, or null if it isn't one. */
+export function cleanFaSetup(input: unknown): FaSetup | null {
+  const r = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const way = FA_WAYS.find((w) => w === r.way);
+  if (!way) return null;
+  const number = String(r.number ?? "").trim().slice(0, 20);
+  return {
+    way,
+    style: TEXT_STYLES.find((s) => s.id === r.style)?.id ?? "score",
+    code: String(r.code ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12),
+    number: smsLink(number, "") ? number : "",
+  };
+}
+
+/**
+ * How a text from Full-Time asks to be answered, from the example in it
+ * ("Reply home and away scores in format: H-A e.g. 3-2"). Null unless it's
+ * plain: a wrong guess sends a wrong answer, so the coach picks instead.
+ */
+export function readFaText(text: string): { style: TextStyle; code: string } | null {
+  const t = text.replace(/[\u2010-\u2015]/g, "-").replace(/\s+/g, " ").trim();
+  // our score first, or the away side's: not something the hub writes
+  if (/\b(your|our|opponents?|opposition)('s)? (score|goals)|\bA ?- ?H\b|away and home/i.test(t)) return null;
+  const CODE = /^[A-Z]{1,6}\d{1,5}$/;
+  const found: { style: TextStyle; code: string }[] = [];
+  for (const m of t.matchAll(/(?<![\w-])(?:H ?- ?A|\d{1,2} ?- ?\d{1,2})(?![\w-])/g)) {
+    const before = t.slice(0, m.index).trim().split(" ").pop() ?? "";
+    const rest = t.slice(m.index + m[0].length);
+    const after = (/^ (\S+)/.exec(rest)?.[1] ?? "").replace(/[.,;:'")]+$/, "");
+    const lead = before.replace(/^['"(]+/, "");
+    if (/^RESULT$/i.test(lead)) {
+      if (!CODE.test(after)) return null;
+      found.push({ style: "result-code", code: after });
+    } else if (CODE.test(after)) found.push({ style: "score-code", code: after });
+    else if (CODE.test(lead)) found.push({ style: "code-score", code: lead });
+    else if (/^(format:?|e\.?g\.?:?|example:?)$/i.test(lead) && (!rest.trim() || /^['")]*[.;]/.test(rest) || /^ ?\(?(e\.?g\.?|for example)/i.test(rest))) found.push({ style: "score", code: "" });
+    else return null;
+  }
+  const [first] = found;
+  if (!first || found.some((f) => f.style !== first.style || f.code !== first.code)) return null;
+  // it wants a code as well, in a way the example didn't show
+  if (first.style === "score" && /\b(code|result \d)/i.test(t)) return null;
+  return first;
+}
+
 /** The answer to Full-Time's text, ready to send. `code` is the team's, for the styles that want one. */
 export function faText(score: string, style: TextStyle, code: string): string {
   if (style === "score") return score;

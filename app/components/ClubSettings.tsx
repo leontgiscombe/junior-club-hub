@@ -899,7 +899,7 @@ function TeamsEditor({
                   {t.faSnippet && (
                     <Toggle
                       label="Remind coaches to send results"
-                      hint="An alert the morning after a game if its score hasn't been marked as sent to Full-Time."
+                      hint="An alert the morning after a game if its score hasn't been marked as sent to Full-Time. Coaches choose how results are sent, or not at all, in the Match Log."
                       on={!t.faRemindersOff}
                       onChange={(on) => change(i, { faRemindersOff: on ? undefined : true })}
                     />
