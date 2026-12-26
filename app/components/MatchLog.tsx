@@ -5,6 +5,9 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { useTeams } from "./ClubProvider";
 import { useMyTeam } from "@/lib/myTeam";
 import FaSync from "./FaSync";
+import FaResult from "./FaResult";
+import { isFaSent, onFullTime } from "@/lib/faResult";
+import type { MatchKind } from "@/lib/matchStorage";
 import { countsTowardsRecord, outcome, seasonRecord } from "@/lib/record";
 import { cleanSheetCount, isCleanSheet, playedCount } from "@/lib/cleanSheets";
 import { accountKey, keyQuery, rememberCoachKey } from "./coachKey";
@@ -47,6 +50,10 @@ interface Match {
   resultLogged: boolean;
   // postponed or cancelled: the game didn't go ahead ("" when it's on)
   calledOff: "" | "postponed" | "cancelled";
+  kind: MatchKind;
+  // the game's id on FA Full-Time, and the score sent there (lib/faResult.ts)
+  faId: string;
+  faSent: string;
   createdAt: string;
 }
 
@@ -154,7 +161,9 @@ export default function MatchLog() {
   const [players, setPlayers] = useState<Player[]>([]);
   const [matches, setMatches] = useState<Match[]>([]);
   // opens on the team last picked on this device (see lib/myTeam.ts)
-  const [team, setTeam] = useMyTeam();
+  const [myTeam, setTeam] = useMyTeam();
+  // a game opened from an alert is its own team's, whichever this device is on
+  const team = matches.find((m) => m.id === selectedId)?.team ?? myTeam;
 
   // add-match form
   const [opponent, setOpponent] = useState("");
@@ -439,6 +448,9 @@ export default function MatchLog() {
     2,
     "0"
   )}-${String(now.getDate()).padStart(2, "0")}`;
+  // Results FA Full-Time hasn't had, marked in the list for a couple of weeks.
+  const recently = new Date(now.getTime() - 14 * 86_400_000).toLocaleDateString("en-CA");
+  const owedToFa = (m: Match) => m.resultLogged && onFullTime(m) && !!findTeam(m.team)?.faSnippet && !isFaSent(m);
   // A game called off was never played.
   const isPlayed = (m: Match) =>
     !m.calledOff && (m.goals.length > 0 || m.opponentGoals > 0 || m.date < todayStr);
@@ -840,6 +852,7 @@ export default function MatchLog() {
                         </span>
                       )}
                       {isPlayed(m) && !m.resultLogged && <span className="text-amber-700 dark:text-amber-300">No score logged</span>}
+                      {owedToFa(m) && m.date >= recently && <span className="text-amber-700 dark:text-amber-300">Send to Full-Time</span>}
                     </p>
                   </button>
                   {gameOpen(m) && inSteps(m) ? (
@@ -1244,6 +1257,15 @@ export default function MatchLog() {
                         <span className="shrink-0 text-xs font-semibold text-green-700 dark:text-green-400">Change</span>
                       </button>
                     ))}
+                    {m.resultLogged && onFullTime(m) && (
+                      <FaResult
+                        match={m}
+                        teamName={teamName(m.team)}
+                        playerName={playerName}
+                        busy={busyId === m.id}
+                        onSent={(score) => patch(m.id, { action: "fa-sent", score })}
+                      />
+                    )}
                   </div>
                 )}
 

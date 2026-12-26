@@ -20,6 +20,8 @@
 //          action "set-camera-holder" { holder } — who is filming (home games)
 //          action "set-uploaded" { uploaded } — footage in the cloud yet
 //          action "confirm-result" — mark the score final (a genuine 0-0)
+//          action "fa-sent" { score } — a coach has sent Full-Time this score
+//                                 ("2-1", home side first); "" for not after all
 //          action "call-off" { calledOff } — "postponed", "cancelled", or ""
 //                                 for back on; only with nothing logged yet
 // DELETE /api/stats/matches?key=...&id=...    -> remove a match
@@ -40,6 +42,7 @@ import {
   setAward,
   setCalledOff,
   setCameraHolder,
+  setFaSent,
   setFootageUploaded,
   setOpponentGoals,
   setOurGoals,
@@ -233,6 +236,10 @@ export async function PATCH(request: Request) {
       );
     }
     match = result;
+  } else if (action === "fa-sent") {
+    const score = String(body.score ?? "");
+    if (score && !/^\d{1,2}-\d{1,2}$/.test(score)) return badScore();
+    match = await setFaSent(matchId, score);
   } else if (action === "confirm-result") {
     match = await confirmResult(matchId);
   } else if (action in AWARD_ACTIONS) {

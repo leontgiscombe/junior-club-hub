@@ -427,6 +427,20 @@ export default function HelpManual() {
             Everything saves as you tap. A game where the opponent didn&apos;t score is marked as a
             clean sheet by itself.
           </p>
+          <H3>Sending the Result to FA Full-Time</H3>
+          <p>
+            Full-Time can&apos;t take results from other apps, so you still send them, but the hub gets them
+            ready. This shows for games that came from Full-Time, in <B>Step 4 – Check</B> once there&apos;s a score.
+          </p>
+          <Steps>
+            <li><B>By text:</B> wait for Full-Time&apos;s text and see how it asks you to answer. Pick that style, add your team&apos;s code if the text gives one (it&apos;s remembered on your phone), then tap <B>Copy</B> and paste it as your reply. The home side&apos;s score is always first.</li>
+            <li><B>On the website or Matchday app:</B> tap <B>Copy Match Details</B> for the scorers, assists and who played, and <B>Open Full-Time</B> to fill them in.</li>
+            <li>Tap <B>I&apos;ve Sent It</B>. If the score changes afterwards, the hub asks you to send it again.</li>
+          </Steps>
+          <p>
+            Not marked as sent by the next morning? The team&apos;s coaches get one alert. It isn&apos;t early enough
+            for a league that wants results the same day. Turn it off for a team in Settings → Teams, under its Full-Time code.
+          </p>
           <H3>When a Game Is Called Off</H3>
           <Steps>
             <li>Open the game and tap <B>Postponed</B> or <B>Cancelled</B> (on a past game, next to <B>Didn&apos;t go ahead?</B>). This only shows while nothing is logged against the game.</li>

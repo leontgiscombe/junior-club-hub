@@ -896,6 +896,14 @@ function TeamsEditor({
                     />
                   </label>
                   <FaCodeHelp />
+                  {t.faSnippet && (
+                    <Toggle
+                      label="Remind coaches to send results"
+                      hint="An alert the morning after a game if its score hasn't been marked as sent to Full-Time."
+                      on={!t.faRemindersOff}
+                      onChange={(on) => change(i, { faRemindersOff: on ? undefined : true })}
+                    />
+                  )}
                 </div>
                 <label>
                   <span className="text-xs font-bold text-gray-700 dark:text-gray-200">League opponents (optional)</span>

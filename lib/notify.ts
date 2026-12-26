@@ -219,6 +219,7 @@ const KIND: Record<string, InboxKind> = {
   "Child approved": "approved",
   "Kit sorted": "kit",
   Fixture: "fixture",
+  "Full-Time result": "fixture",
 };
 
 /**
@@ -287,18 +288,50 @@ async function pushTo(
   console.log(`${what} alerts (${tenant}): ${summary}, ${sent} phone alerts sent`);
 }
 
+/** A team's own coaches; without any, the admins and the coaches who look after every team. */
+function coachesFor(people: Person[], team: string): Person[] {
+  const approved = people.filter((p) => p.status === "approved");
+  const own = approved.filter((p) => p.roles.includes("coach") && p.team?.slug === team);
+  return own.length ? own : approved.filter((p) => p.roles.includes("admin") || (p.roles.includes("coach") && !p.team));
+}
+
+/**
+ * Remind a team's coaches that FA Full-Time hasn't had a result, in one alert
+ * however many games (lib/faResult.ts). How many coaches it was for. Never throws.
+ */
+export async function notifyFaResults(
+  tenant: string,
+  request: { team: string; teamName: string; games: { id: string; opponent: string; logged: boolean }[] },
+): Promise<number> {
+  try {
+    const [game] = request.games;
+    const people = coachesFor(await listPeople(tenant), request.team);
+    if (!game || !people.length) return 0;
+    const many = request.games.length > 1;
+    const body = many
+      ? `${request.teamName} have ${request.games.length} results not marked as sent to FA Full-Time.`
+      : game.logged
+        ? `${request.teamName} v ${game.opponent} isn't marked as sent to FA Full-Time.`
+        : `${request.teamName} v ${game.opponent} has no score yet. Log it, then send it to FA Full-Time.`;
+    await pushTo(tenant, people, 0, "Full-Time result", {
+      title: many ? "Results to send" : "Result to send",
+      body: `${body} Tap to open it.`,
+      url: `/admin/stats/matches#match-${game.id}`,
+    });
+    return people.length;
+  } catch (e) {
+    console.error("Full-Time result reminders not sent:", e);
+    return 0;
+  }
+}
+
 /** Let a team's coaches know a parent has asked for kit — one or more items, in one alert. Never throws. */
 export async function notifyKitRequest(
   tenant: string,
   request: { team: string; teamName: string; items: { item: string; size: string; quantity: number }[]; clubName: string },
 ): Promise<void> {
   try {
-    const approved = (await listPeople(tenant)).filter((p) => p.status === "approved");
-    const teamCoaches = approved.filter((p) => p.roles.includes("coach") && p.team?.slug === request.team);
-    // no coach of the team's own: the admins, and coaches who look after every team
-    const people = teamCoaches.length
-      ? teamCoaches
-      : approved.filter((p) => p.roles.includes("admin") || (p.roles.includes("coach") && !p.team));
+    const people = coachesFor(await listPeople(tenant), request.team);
     const one = (i: { item: string; size: string; quantity: number }) => `${i.quantity > 1 ? `${i.quantity} × ` : ""}${i.item} (${i.size})`;
     const what =
       request.items.length === 1

@@ -198,6 +198,8 @@ export type Team = {
   formation?: string;
   squadName?: string;
   faSnippet?: string;
+  /** the coaches aren't reminded to send results to FA Full-Time (lib/faResult.ts) */
+  faRemindersOff?: boolean;
   opponents?: string[];
   /** When the team trains each week; unset means Mondays (DEFAULT_TRAINING), [] means no regular training. */
   training?: TrainingSlot[];
@@ -331,6 +333,7 @@ export function cleanTeams(input: unknown): Team[] | null {
     if (typeof r.formation === "string" && FORMATIONS[teamFormat(team)].includes(r.formation)) team.formation = r.formation;
     const faSnippet = text(r.faSnippet, 15);
     if (/^\d+$/.test(faSnippet)) team.faSnippet = faSnippet;
+    if (r.faRemindersOff === true) team.faRemindersOff = true;
     if (Array.isArray(r.opponents)) {
       const opponents = r.opponents.map((o) => text(o, 80)).filter(Boolean).slice(0, 40);
       if (opponents.length) team.opponents = opponents;
