@@ -7,11 +7,17 @@
 // reminder once it's due — the set number of days before its reply-by time,
 // or before the game without one — to the families still to answer for an
 // invited child and the coaches still to say if they can be there, once.
+//
+// It also reminds a team's coaches, once, the day after a game from FA
+// Full-Time whose result hasn't been marked as sent there (lib/faResult.ts).
 import { NextRequest, NextResponse } from "next/server";
-import { listMatches, markAutoReminded } from "@/lib/matchStorage";
+import { listMatches, markAutoReminded, markFaReminded } from "@/lib/matchStorage";
 import { deadlinePassed } from "@/lib/fixtures";
 import { tellFamilies } from "@/lib/fixtureAlerts";
 import { ukToday } from "@/lib/fixtureFormat";
+import { faReminderDue } from "@/lib/faResult";
+import { notifyFaResults } from "@/lib/notify";
+import { getTeams } from "@/lib/settings";
 import { DEFAULT_TENANT, requireTenant, rootDomain, tenantUrl } from "@/lib/tenant";
 import { allTenantIds } from "@/lib/tenants";
 
@@ -31,7 +37,8 @@ export async function GET(req: NextRequest) {
     const today = ukToday();
     let games = 0;
     let told = 0;
-    for (const m of await listMatches()) {
+    const matches = await listMatches();
+    for (const m of matches) {
       if (!m.sentAt || !m.autoRemind || m.autoRemindedAt || m.calledOff || m.resultLogged || m.date < today) continue;
       // not the morning after it was sent before anyone's had a chance: sent today waits
       if (m.sentAt.slice(0, 10) >= today) continue;
@@ -42,7 +49,21 @@ export async function GET(req: NextRequest) {
       await markAutoReminded(m.id);
       games++;
     }
-    return NextResponse.json({ tenant, games, told });
+    let results = 0;
+    for (const t of await getTeams()) {
+      if (!t.faSnippet || t.faRemindersOff) continue;
+      const due = matches.filter((m) => m.team === t.slug && faReminderDue(m, today)).sort((a, b) => b.date.localeCompare(a.date));
+      if (!due.length) continue;
+      const coaches = await notifyFaResults(tenant, {
+        team: t.slug,
+        teamName: t.name,
+        games: due.map((m) => ({ id: m.id, opponent: m.opponent, logged: m.resultLogged })),
+      });
+      if (!coaches) continue;
+      for (const m of due) await markFaReminded(m.id, m.date);
+      results += due.length;
+    }
+    return NextResponse.json({ tenant, games, told, results });
   }
 
   // ---- every club, each at its own address ----

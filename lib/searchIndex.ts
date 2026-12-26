@@ -52,7 +52,7 @@ export const PAGES: PageEntry[] = [
   // coaches
   { title: "Coach Admin", where: "Page", href: "/admin", words: "coach tools admin", who: "coach" },
   { title: "Manage Season Awards", where: "Coach Admin", href: "/admin/awards", words: "awards parents voting ballot results percentages categories", who: "coach" },
-  { title: "Match Log", where: "Coach Admin", href: "/admin/stats/matches", words: "matches fixtures games goals scorers assists result score add match", who: "coach" },
+  { title: "Match Log", where: "Coach Admin", href: "/admin/stats/matches", words: "matches fixtures games goals scorers assists result score add match send fa full-time", who: "coach" },
   { title: "Training Log", where: "Coach Admin", href: "/admin/stats/training", words: "training sessions best trainer cancel no training", who: "coach" },
   { title: "Stats Tracker", where: "Coach Admin", href: "/admin/stats", words: "stats goals assists appearances saves totals csv", who: "coach" },
   { title: "Playing Time", where: "Coach Admin", href: "/admin/stats/playing-time", words: "minutes playing time match clock subs substitutions fair game time", who: "coach" },

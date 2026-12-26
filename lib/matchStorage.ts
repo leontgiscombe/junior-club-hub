@@ -92,6 +92,11 @@ export interface Match {
   // rearranged as a new fixture): flagged for the coaches to sort out, never
   // removed by the sync, as families may have answered it.
   faGone: boolean;
+  // The score a coach has told us they've sent to Full-Time ("2-1", the home
+  // side's first; "" not yet), and the game's date when its coaches were
+  // reminded to (lib/faResult.ts), so a game moved to a new day can be again.
+  faSent: string;
+  faRemindedFor: string;
   // When the coaches last sent it to the team's families ("" never): from
   // then on, parents are asked whether each child can play.
   sentAt: string;
@@ -173,6 +178,8 @@ export function parseMatch(value: unknown): Match {
     seriesId: m.seriesId ?? "",
     dateTbc: m.dateTbc ?? false,
     faGone: m.faGone ?? false,
+    faSent: m.faSent ?? "",
+    faRemindedFor: m.faRemindedFor ?? "",
     // Games logged before this existed count as recorded if they have a score.
     resultLogged: m.resultLogged ?? (goals.length > 0 || opponentGoals > 0),
   };
@@ -292,6 +299,8 @@ export async function addMatch(
     seriesId: data.seriesId ?? "",
     dateTbc: data.dateTbc ?? false,
     faGone: false,
+    faSent: "",
+    faRemindedFor: "",
     goals: [],
     opponentGoals: 0,
     appearanceIds: [],
@@ -330,35 +339,35 @@ export async function updateMatch(
   details: Partial<MatchDetails>
 ): Promise<Match | null> {
   return edit(matchId, (match) => {
-  const dateBefore = match.date;
-  if (typeof details.opponent === "string" && details.opponent.trim()) {
-    match.opponent = details.opponent.trim();
-  }
-  if (typeof details.date === "string" && details.date) {
-    // a postponed game given its new date is back on
-    if (details.date !== match.date && match.calledOff === "postponed") match.calledOff = "";
-    match.date = details.date;
-  }
-  if (typeof details.time === "string") match.time = details.time;
-  if (typeof details.home === "boolean") match.home = details.home;
-  if (typeof details.friendly === "boolean") match.friendly = details.friendly;
-  if (typeof details.cup === "boolean") match.cup = details.cup;
-  if (typeof details.kind === "string") match.kind = details.kind;
-  if (details.invited !== undefined) match.invited = details.invited;
-  if (details.hosts !== undefined) match.hosts = details.hosts;
-  // a new day, reply-by time or reminder setting: the automatic reminder is due again
-  const rearm =
-    match.date !== dateBefore ||
-    (typeof details.deadline === "string" && details.deadline !== match.deadline) ||
-    (typeof details.autoRemind === "number" && details.autoRemind !== match.autoRemind);
-  if (rearm) match.autoRemindedAt = "";
-  if (typeof details.deadline === "string") match.deadline = details.deadline;
-  if (typeof details.autoRemind === "number") match.autoRemind = details.autoRemind;
-  for (const k of ["meetTime", "venue", "address", "notes", "ourKit", "theirKit"] as const) {
-    if (typeof details[k] === "string") match[k] = details[k].trim();
-  }
-  // a league game is neither a friendly nor a cup game
-  if (!match.friendly) match.cup = false;
+    const dateBefore = match.date;
+    if (typeof details.opponent === "string" && details.opponent.trim()) {
+      match.opponent = details.opponent.trim();
+    }
+    if (typeof details.date === "string" && details.date) {
+      // a postponed game given its new date is back on
+      if (details.date !== match.date && match.calledOff === "postponed") match.calledOff = "";
+      match.date = details.date;
+    }
+    if (typeof details.time === "string") match.time = details.time;
+    if (typeof details.home === "boolean") match.home = details.home;
+    if (typeof details.friendly === "boolean") match.friendly = details.friendly;
+    if (typeof details.cup === "boolean") match.cup = details.cup;
+    if (typeof details.kind === "string") match.kind = details.kind;
+    if (details.invited !== undefined) match.invited = details.invited;
+    if (details.hosts !== undefined) match.hosts = details.hosts;
+    // a new day, reply-by time or reminder setting: the automatic reminder is due again
+    const rearm =
+      match.date !== dateBefore ||
+      (typeof details.deadline === "string" && details.deadline !== match.deadline) ||
+      (typeof details.autoRemind === "number" && details.autoRemind !== match.autoRemind);
+    if (rearm) match.autoRemindedAt = "";
+    if (typeof details.deadline === "string") match.deadline = details.deadline;
+    if (typeof details.autoRemind === "number") match.autoRemind = details.autoRemind;
+    for (const k of ["meetTime", "venue", "address", "notes", "ourKit", "theirKit"] as const) {
+      if (typeof details[k] === "string") match[k] = details[k].trim();
+    }
+    // a league game is neither a friendly nor a cup game
+    if (!match.friendly) match.cup = false;
   });
 }
 
@@ -632,6 +641,20 @@ export async function setLineup(matchId: string, lineup: Lineup | null): Promise
 export async function markSent(matchId: string): Promise<Match | null> {
   return edit(matchId, (match) => {
     match.sentAt = new Date().toISOString();
+  });
+}
+
+/** Note the score a coach has sent to FA Full-Time ("" for not sent after all). */
+export async function setFaSent(matchId: string, score: string): Promise<Match | null> {
+  return edit(matchId, (match) => {
+    match.faSent = score;
+  });
+}
+
+/** Note that a game's coaches have been reminded to send Full-Time its result. */
+export async function markFaReminded(matchId: string, date: string): Promise<void> {
+  await edit(matchId, (match) => {
+    match.faRemindedFor = date;
   });
 }
 
