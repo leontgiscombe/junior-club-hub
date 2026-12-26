@@ -32,18 +32,27 @@ export function faReminderDue(m: Game & Pick<Match, "date" | "faGone" | "dateTbc
   return onFullTime(m) && !m.faGone && !m.dateTbc && !isFaSent(m) && m.faRemindedFor !== m.date && days >= 1 && days <= REMIND_DAYS;
 }
 
-/** How a league wants the text answered: they differ, and Full-Time's text says which. */
+/** How a league wants the text answered: most just the score, but Full-Time's text says which. */
 export const TEXT_STYLES = [
+  { id: "score", label: "2-1" },
   { id: "result-code", label: "RESULT 2-1 CODE" },
   { id: "score-code", label: "2-1 CODE" },
   { id: "code-score", label: "CODE 2-1" },
 ] as const;
 export type TextStyle = (typeof TEXT_STYLES)[number]["id"];
 
-/** The answer to Full-Time's text, ready to send. `code` is the team's, from the text ("" when it gives none). */
+/** The answer to Full-Time's text, ready to send. `code` is the team's, for the styles that want one. */
 export function faText(score: string, style: TextStyle, code: string): string {
+  if (style === "score") return score;
   const parts = style === "result-code" ? ["RESULT", score, code] : style === "score-code" ? [score, code] : [code, score];
   return parts.map((p) => p.trim()).filter(Boolean).join(" ");
+}
+
+/** A link that opens Messages with `text` ready to send to `number`; "" without a usable number. */
+export function smsLink(number: string, text: string): string {
+  const to = number.replace(/[^\d+]/g, "");
+  // "?&" is what both iPhones and Android phones understand
+  return /^\+?\d{4,15}$/.test(to) ? `sms:${to}?&body=${encodeURIComponent(text)}` : "";
 }
 
 /** The game in words, for filling in Full-Time's match return. */
