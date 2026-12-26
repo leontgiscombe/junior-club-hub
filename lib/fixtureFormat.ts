@@ -6,6 +6,9 @@ import { teamAge, type Team } from "./clubSettings";
 /** Today, "YYYY-MM-DD", in the UK. */
 export const ukToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
 
+/** The time now in the UK, "YYYY-MM-DDTHH:MM", as games' own dates and times are kept. */
+export const ukNow = (now = new Date()) => now.toLocaleString("sv-SE", { timeZone: "Europe/London" }).slice(0, 16).replace(" ", "T");
+
 /** A date ("YYYY-MM-DD") as words, e.g. { weekday: "short", day: "numeric", month: "short" } → "Sat 29 Nov". */
 export const dayWords = (date: string, opts: Intl.DateTimeFormatOptions) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", ...opts });

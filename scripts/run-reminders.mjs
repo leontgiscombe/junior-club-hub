@@ -27,7 +27,8 @@ async function run(label, path) {
 
 await run("backup", "/api/cron-backup");
 await run("trial reminders", "/api/cron-trial");
-// fixtures' automatic reminders, for those still to answer (app/api/cron-fixtures)
+// fixtures' automatic reminders, for those still to answer, and any reminder to send a
+// result the app's own clock missed (app/api/cron-fixtures)
 await run("fixture reminders", "/api/cron-fixtures");
 const day = new Date().getUTCDate();
 if (day === 1 || day === 15) await run("reminders", `/api/finance/cron-remind${day >= 15 ? "?when=mid" : ""}`);
