@@ -16,6 +16,7 @@ import { deadlinePassed } from "@/lib/fixtures";
 import { tellFamilies } from "@/lib/fixtureAlerts";
 import { ukToday } from "@/lib/fixtureFormat";
 import { faReminderDue } from "@/lib/faResult";
+import { listFaSetups } from "@/lib/faSetup";
 import { notifyFaResults } from "@/lib/notify";
 import { getTeams } from "@/lib/settings";
 import { DEFAULT_TENANT, requireTenant, rootDomain, tenantUrl } from "@/lib/tenant";
@@ -50,8 +51,9 @@ export async function GET(req: NextRequest) {
       games++;
     }
     let results = 0;
+    const setups = await listFaSetups();
     for (const t of await getTeams()) {
-      if (!t.faSnippet || t.faRemindersOff) continue;
+      if (!t.faSnippet || t.faRemindersOff || setups[t.slug]?.way === "off") continue;
       const due = matches.filter((m) => m.team === t.slug && faReminderDue(m, today)).sort((a, b) => b.date.localeCompare(a.date));
       if (!due.length) continue;
       const coaches = await notifyFaResults(tenant, {

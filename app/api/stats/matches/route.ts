@@ -1,8 +1,11 @@
-// GET    /api/stats/matches?key=...           -> { matches: Match[] }
+// GET    /api/stats/matches?key=...           -> { matches: Match[], faSetups } (how each
+//            team sends its results to Full-Time, by slug: lib/faResult.ts)
 // POST   /api/stats/matches?key=...           -> add a match { team, opponent, date, home, friendly?, cup? }
 // POST   /api/stats/matches?key=...           -> { action: "fa-sync", team, fixtures }
 //          — add or update a team's fixtures from FA Full-Time (read from the
 //            official code snippet in the coach's browser; see lib/faFullTime.ts)
+// POST   /api/stats/matches?key=...           -> { action: "fa-setup", team, setup }
+//          — save how a team sends its results to Full-Time
 // PATCH  /api/stats/matches?key=...           -> { matchId, action, ... }
 //          action "edit"          { opponent?, date?, time?, home?, friendly?, cup? }
 //                                 — change a fixture's details, leaving
@@ -56,6 +59,8 @@ import { getPlayer, listPlayers } from "@/lib/statsStorage";
 import { isCoach } from "@/lib/adminAuth";
 import { isTeam } from "@/lib/settings";
 import { isValidHolder } from "@/lib/cameraHolders";
+import { cleanFaSetup } from "@/lib/faResult";
+import { listFaSetups, saveFaSetup } from "@/lib/faSetup";
 import type { FaFixture } from "@/lib/faFullTime";
 import { tellFamilies } from "@/lib/fixtureAlerts";
 import { getTenant } from "@/lib/tenant";
@@ -88,8 +93,8 @@ export async function GET(request: Request) {
   if (!(await isAuthorised(request))) {
     return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
   }
-  const matches = await listMatches();
-  return NextResponse.json({ matches });
+  const [matches, faSetups] = await Promise.all([listMatches(), listFaSetups()]);
+  return NextResponse.json({ matches, faSetups });
 }
 
 export async function POST(request: Request) {
@@ -99,6 +104,12 @@ export async function POST(request: Request) {
   const body = await jsonBody(request);
   const team = String(body.team ?? "");
   if (body.action === "fa-sync") return faSync(team, body.fixtures);
+  if (body.action === "fa-setup") {
+    const setup = cleanFaSetup(body.setup);
+    if (!setup || !(await isTeam(team))) return NextResponse.json({ error: "Pick how your league takes results" }, { status: 400 });
+    if (!(await saveFaSetup(team, setup))) return NextResponse.json({ error: "That didn't save" }, { status: 500 });
+    return NextResponse.json({ success: true, setup });
+  }
   const opponent = String(body.opponent ?? "").trim().slice(0, 120);
   const date = String(body.date ?? "");
   const home = Boolean(body.home);

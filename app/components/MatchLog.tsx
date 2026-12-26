@@ -6,7 +6,7 @@ import { useTeams } from "./ClubProvider";
 import { useMyTeam } from "@/lib/myTeam";
 import FaSync from "./FaSync";
 import FaResult from "./FaResult";
-import { isFaSent, onFullTime } from "@/lib/faResult";
+import { isFaSent, onFullTime, type FaSetup } from "@/lib/faResult";
 import type { MatchKind } from "@/lib/matchStorage";
 import { countsTowardsRecord, outcome, seasonRecord } from "@/lib/record";
 import { cleanSheetCount, isCleanSheet, playedCount } from "@/lib/cleanSheets";
@@ -160,6 +160,8 @@ export default function MatchLog() {
   const [error, setError] = useState<string | null>(null);
   const [players, setPlayers] = useState<Player[]>([]);
   const [matches, setMatches] = useState<Match[]>([]);
+  // how each team sends its results to Full-Time, by slug
+  const [faSetups, setFaSetups] = useState<Record<string, FaSetup>>({});
   // opens on the team last picked on this device (see lib/myTeam.ts)
   const [myTeam, setTeam] = useMyTeam();
   // a game opened from an alert is its own team's, whichever this device is on
@@ -217,6 +219,7 @@ export default function MatchLog() {
       const matchData = await matchRes.json();
       setPlayers(stats.players ?? []);
       setMatches(matchData.matches ?? []);
+      setFaSetups(matchData.faSetups ?? {});
       setAuthed(true);
     } catch {
       setError("Could not load the match log. Please try again.");
@@ -301,6 +304,23 @@ export default function MatchLog() {
       return false;
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function saveFaSetup(slug: string, setup: FaSetup): Promise<boolean> {
+    try {
+      const res = await fetch(`/api/stats/matches?key=${encodeURIComponent(key)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "fa-setup", team: slug, setup }),
+      });
+      if (!res.ok) return false;
+      const saved = (await res.json()).setup as FaSetup;
+      setFaSetups((prev) => ({ ...prev, [slug]: saved }));
+      haptic();
+      return true;
+    } catch {
+      return false;
     }
   }
 
@@ -450,7 +470,7 @@ export default function MatchLog() {
   )}-${String(now.getDate()).padStart(2, "0")}`;
   // Results FA Full-Time hasn't had, marked in the list for a couple of weeks.
   const recently = new Date(now.getTime() - 14 * 86_400_000).toLocaleDateString("en-CA");
-  const owedToFa = (m: Match) => m.resultLogged && onFullTime(m) && !!findTeam(m.team)?.faSnippet && !isFaSent(m);
+  const owedToFa = (m: Match) => m.resultLogged && onFullTime(m) && !!findTeam(m.team)?.faSnippet && faSetups[m.team]?.way !== "off" && !isFaSent(m);
   // A game called off was never played.
   const isPlayed = (m: Match) =>
     !m.calledOff && (m.goals.length > 0 || m.opponentGoals > 0 || m.date < todayStr);
@@ -1260,6 +1280,8 @@ export default function MatchLog() {
                     {m.resultLogged && onFullTime(m) && (
                       <FaResult
                         match={m}
+                        setup={faSetups[m.team]}
+                        onSetup={(setup) => saveFaSetup(m.team, setup)}
                         teamName={teamName(m.team)}
                         playerName={playerName}
                         busy={busyId === m.id}
