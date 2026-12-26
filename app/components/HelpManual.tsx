@@ -433,13 +433,16 @@ export default function HelpManual() {
             ready. This shows for games that came from Full-Time, in <B>Step 4 – Check</B> once there&apos;s a score.
           </p>
           <Steps>
-            <li><B>By text:</B> wait for Full-Time&apos;s text about the game. The first time, copy the number it came from into the box, and change the reply style if your league wants more than the score; your phone remembers both. Then tap <B>Open Messages</B> and send the reply it fills in. The home side&apos;s score is always first.</li>
-            <li><B>On the website or Matchday app:</B> tap <B>Copy Match Details</B> for the scorers, assists and who played, and <B>Open Full-Time</B> to fill them in.</li>
+            <li>The first time, choose how your league takes results: <B>By text</B>, <B>Website or Matchday app</B>, or <B>Don&apos;t send results</B>. One coach does this once, and it applies to all the team&apos;s coaches.</li>
+            <li><B>By text:</B> when setting it up, paste in one of Full-Time&apos;s texts and the hub works out the reply your league wants, or asks you to pick it. Add the number the text came from too. After that, wait for Full-Time&apos;s text about the game, tap <B>Open Messages</B> and send the reply it fills in. The home side&apos;s score is always first.</li>
+            <li><B>Website or Matchday app:</B> tap <B>Copy Match Details</B> for the scorers, assists and who played, and <B>Open Full-Time</B> to fill them in.</li>
             <li>Tap <B>I&apos;ve Sent It</B>. If the score changes afterwards, the hub asks you to send it again.</li>
           </Steps>
           <p>
             Not marked as sent by the next morning? The team&apos;s coaches get one alert. It isn&apos;t early enough
-            for a league that wants results the same day. Turn it off for a team in Settings → Teams, under its Full-Time code.
+            for a league that wants results the same day. An admin can turn just the
+            alert off in Settings → Teams, under the team&apos;s Full-Time code. If your team doesn&apos;t send results at
+            all, a coach can tap <B>Change how results are sent</B> and pick <B>Don&apos;t send results</B>, which stops the alerts too.
           </p>
           <H3>When a Game Is Called Off</H3>
           <Steps>
