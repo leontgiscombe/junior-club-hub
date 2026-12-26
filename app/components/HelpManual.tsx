@@ -403,6 +403,11 @@ export default function HelpManual() {
             publish scores for the youngest age groups, so you enter those yourself.
           </p>
           <H3>Adding a Game by Hand</H3>
+          <p>
+            <B>Changed league or division?</B> Each Full-Time code is for one division, so the team needs a new one:
+            put it in Settings → Teams, then tap <B>Sync Now</B> in the Match Log. The old code still answers, but
+            never with a new game; the Match Log warns you when Full-Time has no games to come.
+          </p>
           <p>For friendlies, tournaments, or anything not on Full-Time:</p>
           <Steps>
             <li>Open <B>Fixtures</B> and tap <B>Add a Game</B>.</li>
