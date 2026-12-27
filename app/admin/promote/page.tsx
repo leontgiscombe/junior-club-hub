@@ -64,7 +64,9 @@ export default async function Promote({ searchParams }: { searchParams: Promise<
         <p className="px-1 text-sm text-gray-500 dark:text-gray-400">
           {kind === "club"
             ? "For the clubhouse, noticeboards and the touchline: families scan the code to join your club's hub."
-            : "Give it to other clubs — at games, tournaments and league meetings. The code goes to the website, where they can start a free trial."}
+            : referral
+              ? `Give it to other clubs — at games, tournaments and league meetings. Clubs that scan this code get ${REFERRED_TRIAL_DAYS} days free instead of ${TRIAL_DAYS}, and you get a free month when they subscribe.`
+              : "Give it to other clubs — at games, tournaments and league meetings. The code goes to the website, where they can start a free trial."}
         </p>
 
         {/* the flyer, scaled to fit the screen */}

@@ -396,9 +396,10 @@ export default function HelpManual() {
           </p>
           <H3>Fixtures Arrive by Themselves</H3>
           <p>
-            Each team&apos;s fixtures come from FA Full-Time. When you open your team&apos;s match
-            log, the hub checks Full-Time (at most once an hour on each phone), adds new games and
-            corrects moved ones. Tap <B>Sync Now</B> to check straight away. The sync never touches
+            Each team&apos;s fixtures come from FA Full-Time. When a coach who&apos;s signed in opens the app, on any
+            page, the hub checks Full-Time for their team in the background (every few hours at most; hourly in the
+            Match Log), adds new games and corrects moved ones. If nobody has for five days, the team&apos;s coaches get
+            one alert to do it. Tap <B>Sync Now</B> to check straight away. The sync never touches
             goals, awards, who played or filming, and never deletes a game. Full-Time doesn&apos;t
             publish scores for the youngest age groups, so you enter those yourself.
           </p>

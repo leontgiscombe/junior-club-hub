@@ -61,6 +61,7 @@ import { isTeam } from "@/lib/settings";
 import { isValidHolder } from "@/lib/cameraHolders";
 import { cleanFaSetup } from "@/lib/faResult";
 import { listFaSetups, saveFaSetup } from "@/lib/faSetup";
+import { markFaSynced, oneSyncAtATime } from "@/lib/faSynced";
 import type { FaFixture } from "@/lib/faFullTime";
 import { tellFamilies } from "@/lib/fixtureAlerts";
 import { getTenant } from "@/lib/tenant";
@@ -310,7 +311,10 @@ async function faSync(team: string, raw: unknown) {
         (f.time === "" || isTime(f.time)) &&
         f.opponent
     );
-  const { moved, ...result } = await syncFaFixtures(team, fixtures);
+  const synced = await oneSyncAtATime(team, () => syncFaFixtures(team, fixtures));
+  if (!synced) return NextResponse.json({ error: "Another sync of this team is still going" }, { status: 409 });
+  await markFaSynced(team);
+  const { moved, ...result } = synced;
   // families who've had a game Full-Time has since moved hear about it (lib/fixtureAlerts.ts)
   const tenant = await getTenant();
   if (tenant) for (const m of moved) await tellFamilies(tenant, m, "changed");

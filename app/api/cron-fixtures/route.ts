@@ -12,15 +12,20 @@
 // result hasn't been marked as sent there three hours after kick-off
 // (lib/faResult.ts). For that to be the same day, the app asks for just this
 // part (?only=results) every 15 minutes (lib/resultsTimer.ts).
+//
+// And it asks a team's coaches, once, to check Full-Time for new games when
+// nobody's device has for five days (lib/faSynced.ts).
 import { NextRequest, NextResponse } from "next/server";
 import { listMatches, markAutoReminded, markFaReminded } from "@/lib/matchStorage";
 import { deadlinePassed } from "@/lib/fixtures";
 import { tellFamilies } from "@/lib/fixtureAlerts";
 import { ukNow, ukToday } from "@/lib/fixtureFormat";
+import { syncOverdue } from "@/lib/faFullTime";
+import { listFaSynced, markFaAsked, markFaSynced } from "@/lib/faSynced";
 import { faReminderDue, remindingHours } from "@/lib/faResult";
 import { listFaSetups } from "@/lib/faSetup";
 import { getKv } from "@/lib/kv";
-import { notifyFaResults } from "@/lib/notify";
+import { notifyFaResults, notifyFaSync } from "@/lib/notify";
 import { getTeams } from "@/lib/settings";
 import { DEFAULT_TENANT, requireTenant, rootDomain, tenantUrl } from "@/lib/tenant";
 import { allTenantIds } from "@/lib/tenants";
@@ -65,6 +70,23 @@ async function remindResults(tenant: string): Promise<number> {
   }
 }
 
+/** Ask the coaches of each team not synced with Full-Time lately to do it. How many teams. */
+async function askToSync(tenant: string): Promise<number> {
+  const [teams, synced] = await Promise.all([getTeams(), listFaSynced()]);
+  let asked = 0;
+  for (const t of teams) {
+    if (!t.faSnippet) continue;
+    const last = synced[t.slug];
+    // not known (a team just given its code, or from before this was kept): counted from today
+    if (!last) await markFaSynced(t.slug);
+    else if (syncOverdue(last, new Date()) && (await notifyFaSync(tenant, { team: t.slug, teamName: t.name }))) {
+      await markFaAsked(t.slug, last.at);
+      asked++;
+    }
+  }
+  return asked;
+}
+
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
   const auth = req.headers.get("authorization") ?? "";
@@ -89,7 +111,7 @@ export async function GET(req: NextRequest) {
       await markAutoReminded(m.id);
       games++;
     }
-    return NextResponse.json({ tenant, games, told, results: await remindResults(tenant) });
+    return NextResponse.json({ tenant, games, told, results: await remindResults(tenant), syncs: await askToSync(tenant) });
   }
 
   // ---- every club, each at its own address ----

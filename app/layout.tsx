@@ -11,6 +11,7 @@ import { ClubProvider } from "./components/ClubProvider";
 import { clubColourVars } from "@/lib/palette";
 import { SIGNED_OUT, getViewer } from "@/lib/viewer";
 import { DARK_BAR, LIGHT_BAR, THEME_COOKIE, THEME_SCRIPT } from "@/lib/theme";
+import FaAutoSync from "./components/FaAutoSync";
 import TabBar from "./components/TabBar";
 import LeavingDots from "./components/LeavingDots";
 import BackTracker from "./components/BackTracker";
@@ -98,6 +99,9 @@ export default async function RootLayout({
   // each team's training times stay off the page (anyone can open it): the
   // Training Log, Settings and a family's own Up next fetch them for those allowed
   const teams = hideTeams ? [] : allTeams.map(withoutTraining);
+  // the teams whose fixtures a coach's device keeps in step with Full-Time: their own, or all of them
+  const ownTeam = teams.some((t) => t.slug === viewer.coachTeam) ? viewer.coachTeam : undefined;
+  const faTeams = viewer.canCoach ? teams.flatMap((t) => (t.faSnippet && (!ownTeam || t.slug === ownTeam) ? [{ slug: t.slug, code: t.faSnippet }] : [])) : [];
   return (
     // the club's colour, laid over the hub's green (lib/palette.ts)
     // dark is drawn from the start when it's the saved choice; "Match my phone" is settled by THEME_SCRIPT
@@ -122,6 +126,7 @@ export default async function RootLayout({
           {children}
           {/* the app's tab bar — a club's hub only (not the platform's own site), and not for someone a private club hasn't let in yet */}
           {tenant && !hideTeams && <TabBar viewer={viewer} />}
+          {faTeams.length > 0 && <FaAutoSync teams={faTeams} />}
           <BackTracker />
           <FreshAfterSave />
           <NotificationNav />

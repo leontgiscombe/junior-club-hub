@@ -1,6 +1,7 @@
 // The clubs on the platform: each one's web address (its id), name, contact
 // email and coach password (scrypt-hashed, never stored as typed). Kept in one
 // platform-wide record outside every club's own data. Server only.
+import { sharedMap } from "./shared";
 import { REFERRAL_REWARD_DAYS, REFERRED_TRIAL_DAYS, TRIAL_DAYS, billingState, newTrial, type Billing } from "./billing";
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "crypto";
 import { promisify } from "util";
@@ -106,7 +107,7 @@ export async function allTenantIds(): Promise<string[]> {
 
 // Whether a club exists, remembered for a minute so every request doesn't
 // look it up.
-const known = new Map<string, { exists: boolean; at: number }>();
+const known = sharedMap<{ exists: boolean; at: number }>("tenants");
 
 export async function tenantExists(id: string): Promise<boolean> {
   if (id === DEFAULT_TENANT) return true;
