@@ -200,7 +200,7 @@ export default function SignupForm({
     "mt-1 w-full rounded-xl border border-gray-200 px-3 py-2.5 text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-400";
   const heading = "text-lg font-extrabold text-gray-900";
   const hint = "mt-1 block text-xs text-gray-400";
-  const primary = "w-full cursor-pointer rounded-2xl bg-green-600 py-3.5 font-bold text-white hover:bg-green-700 disabled:opacity-50";
+  const primary = "w-full cursor-pointer rounded-2xl bg-green-700 py-3.5 font-bold text-white hover:bg-green-800 disabled:opacity-50";
   // a choice as a big tappable row: age groups and formations
   const choice = (on: boolean) =>
     `w-full cursor-pointer rounded-xl border px-4 py-3 text-left font-semibold ${on ? "border-green-600 bg-green-50 text-green-900 ring-1 ring-green-600" : "border-gray-200 text-gray-800 hover:bg-gray-50"}`;

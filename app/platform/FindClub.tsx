@@ -43,7 +43,7 @@ export default function FindClub() {
         />
         <button
           disabled={busy || !clean(code)}
-          className="shrink-0 rounded-2xl bg-green-600 px-5 font-bold text-white hover:bg-green-700 disabled:opacity-50"
+          className="shrink-0 rounded-2xl bg-green-700 px-5 font-bold text-white hover:bg-green-800 disabled:opacity-50"
         >
           {busy ? "…" : "Join"}
         </button>

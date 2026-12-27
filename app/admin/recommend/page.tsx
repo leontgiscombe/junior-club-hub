@@ -31,7 +31,7 @@ export default async function Recommend() {
 
   return (
     <main className="themed min-h-screen bg-[#f2f2f7] pb-28 text-gray-900 dark:bg-black dark:text-gray-50">
-      <TopBar title="Recommend a club" href="/admin" />
+      <TopBar title="Recommend a Club" href="/admin" />
       <div className="mx-auto flex max-w-xl flex-col gap-4 px-4">
         <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-green-700 to-emerald-900 p-5 text-white shadow-sm">
           <p className="text-2xl font-extrabold leading-tight">Know another club that would use it?</p>

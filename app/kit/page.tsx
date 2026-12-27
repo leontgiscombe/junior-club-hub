@@ -87,7 +87,7 @@ export default async function KitTeamPicker({ searchParams }: { searchParams: Pr
                 : `Kit sizes come from ${CLUB.name}'s members. Join the club, add your child, and send their sizes once a coach has approved you.`}
             </p>
             {!waiting && (
-              <Link href="/join" className="press mt-4 block rounded-xl bg-green-600 py-3 font-bold text-white hover:bg-green-700">
+              <Link href="/join" className="press mt-4 block rounded-xl bg-green-700 py-3 font-bold text-white hover:bg-green-800">
                 Join the Club
               </Link>
             )}

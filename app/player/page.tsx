@@ -35,7 +35,7 @@ export default async function PlayerPage({ searchParams }: { searchParams: Promi
         {player ? (
           <>
             <p className="text-center text-sm text-gray-600 dark:text-gray-300">This device is set up for you.</p>
-            <a href="/training-hub" className="mt-5 block rounded-xl bg-green-600 py-3.5 text-center font-bold text-white hover:bg-green-700">
+            <a href="/training-hub" className="mt-5 block rounded-xl bg-green-700 py-3.5 text-center font-bold text-white hover:bg-green-800">
               Open the Training Hub
             </a>
           </>

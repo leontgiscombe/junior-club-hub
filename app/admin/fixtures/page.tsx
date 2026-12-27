@@ -7,7 +7,7 @@ import { listMatches, type Match } from "@/lib/matchStorage";
 import { outcome } from "@/lib/record";
 import { getClub } from "@/lib/settings";
 import { invitedOf, readRepliesFor, squadOf, tally } from "@/lib/fixtures";
-import { dayWords, gameTitle, kindLabel, relativeDay, ukToday } from "@/lib/fixtureFormat";
+import { dayWords, gameTitle, kindLabel, shortDay, ukToday } from "@/lib/fixtureFormat";
 import type { Player } from "@/lib/statsStorage";
 import { coachViewer } from "./load";
 import FaSyncTeams from "./FaSyncTeams";
@@ -61,7 +61,7 @@ export default async function CoachFixtures({ searchParams }: { searchParams: Pr
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" aria-hidden="true">
             <path d="M12 5v14M5 12h14" />
           </svg>
-          New game
+          New Game
         </Link>
 
         {/* games from FA Full-Time, for teams with a code snippet set in Settings */}
@@ -81,7 +81,7 @@ export default async function CoachFixtures({ searchParams }: { searchParams: Pr
         <div className="grid grid-cols-2 gap-1 rounded-2xl bg-gray-200/70 p-1 dark:bg-white/10" role="tablist" aria-label="Coming up or played">
           {(["upcoming", "results"] as const).map((id) => (
             <Link key={id} href={link({ view: id })} role="tab" aria-selected={view === id} className={`rounded-xl py-2 text-center text-sm font-bold ${view === id ? "bg-white shadow-sm dark:bg-[#2c2c2e]" : "text-gray-600 dark:text-gray-300"}`}>
-              {id === "upcoming" ? "Coming up" : "Played"}
+              {id === "upcoming" ? "Coming Up" : "Played"}
             </Link>
           ))}
         </div>
@@ -89,7 +89,7 @@ export default async function CoachFixtures({ searchParams }: { searchParams: Pr
         {games.length === 0 ? (
           <div className={`${card} px-6 py-10 text-center`}>
             <p className="font-semibold">{view === "upcoming" ? "No games coming up" : "No games played yet"}</p>
-            <p className={`mt-1 text-sm ${sub}`}>{view === "upcoming" ? "Tap New game to set one up and send it to the families." : "Played games show here."}</p>
+            <p className={`mt-1 text-sm ${sub}`}>{view === "upcoming" ? "Tap New Game to set one up and send it to the families." : "Played games show here."}</p>
           </div>
         ) : (
           <div className={`${card} divide-y divide-gray-100 overflow-hidden dark:divide-white/10`}>
@@ -132,7 +132,7 @@ export default async function CoachFixtures({ searchParams }: { searchParams: Pr
                       {m.calledOff ? (
                         <span className="font-bold text-red-600 dark:text-red-400">{m.calledOff === "postponed" ? "Postponed" : "Cancelled"}</span>
                       ) : (
-                        `${m.dateTbc && view === "upcoming" ? "Date TBC · " : ""}${view === "upcoming" ? relativeDay(m.date, today) : dayWords(m.date, { weekday: "short", day: "numeric", month: "short" })}${m.time ? ` · ${m.time}` : ""} · ${kindLabel(m)}`
+                        `${m.dateTbc && view === "upcoming" ? "Date TBC · " : ""}${view === "upcoming" ? shortDay(m.date, today) : dayWords(m.date, { weekday: "short", day: "numeric", month: "short" })}${m.time ? ` · ${m.time}` : ""} · ${kindLabel(m).replace(" · League", "")}`
                       )}
                     </span>
                   </span>

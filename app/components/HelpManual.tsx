@@ -155,7 +155,7 @@ export default function HelpManual() {
           <button
             onClick={() => login(key)}
             disabled={loading || !key}
-            className="w-full py-3 rounded-xl bg-green-600 text-white font-bold hover:bg-green-700 disabled:opacity-40 cursor-pointer"
+            className="w-full py-3 rounded-xl bg-green-700 text-white font-bold hover:bg-green-800 disabled:opacity-40 cursor-pointer"
           >
             {loading ? "Checking…" : "Open Help"}
           </button>
@@ -177,7 +177,7 @@ export default function HelpManual() {
           </span>
           <span aria-hidden="true">→</span>
         </a>
-        <nav hidden={!!selected} id="contents" className="rounded-lg border border-gray-100 bg-white p-4 shadow-sm dark:bg-[#1c1c1e] dark:border-white/10">
+        <nav hidden={!!selected} id="contents" className="rounded-3xl border border-gray-100 bg-white p-4 shadow-sm dark:bg-[#1c1c1e] dark:border-white/10">
           <label className="mb-4 block"><span className="sr-only">Search help topics</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search help topics" className="min-h-11 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-white/15 dark:bg-[#1c1c1e]" /></label>
           <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-gray-500 dark:text-gray-400">Contents</p>
           <ol className="ml-5 list-decimal space-y-1 text-[15px]">
@@ -396,9 +396,10 @@ export default function HelpManual() {
           </p>
           <H3>Fixtures Arrive by Themselves</H3>
           <p>
-            Each team&apos;s fixtures come from FA Full-Time. When you open your team&apos;s match
-            log, the hub checks Full-Time (at most once an hour on each phone), adds new games and
-            corrects moved ones. Tap <B>Sync Now</B> to check straight away. The sync never touches
+            Each team&apos;s fixtures come from FA Full-Time. When a coach who&apos;s signed in opens the app, on any
+            page, the hub checks Full-Time for their team in the background (every few hours at most; hourly in the
+            Match Log), adds new games and corrects moved ones. If nobody has for five days, the team&apos;s coaches get
+            one alert to do it. Tap <B>Sync Now</B> to check straight away. The sync never touches
             goals, awards, who played or filming, and never deletes a game. Full-Time doesn&apos;t
             publish scores for the youngest age groups, so you enter those yourself.
           </p>

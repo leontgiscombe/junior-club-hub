@@ -68,7 +68,7 @@ export default function ResetPassword() {
   const input =
     "mt-1 w-full rounded-xl border border-gray-200 px-4 py-3 text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-400 dark:text-gray-50 dark:border-white/15";
   const button =
-    "mt-4 w-full cursor-pointer rounded-xl bg-green-600 py-3 text-center font-bold text-white hover:bg-green-700 disabled:opacity-40";
+    "mt-4 w-full cursor-pointer rounded-xl bg-green-700 py-3 text-center font-bold text-white hover:bg-green-800 disabled:opacity-40";
 
   return (
     <main className="themed flex min-h-screen items-center justify-center bg-[#f2f2f7] px-4 py-10 dark:bg-black">

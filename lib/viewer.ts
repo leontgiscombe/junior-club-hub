@@ -16,6 +16,8 @@ export type Viewer = {
   photo: string | null;
   /** an approved club admin or coach: Coach Admin is theirs */
   canCoach: boolean;
+  /** the one team a coach looks after, by slug; none for an admin or a coach of them all */
+  coachTeam?: string;
   /** an approved treasurer or club admin: Financial Admin is theirs */
   canFinance: boolean;
   /** the header's crest opens the club switcher: signed in, on the platform (app/components/ClubSwitcher.tsx) */
@@ -51,6 +53,7 @@ export const getViewer = cache(async (tenant: string | null): Promise<Viewer> =>
     initials: initialsOf(name) || "?",
     photo,
     canCoach: canCoach(person),
+    ...(approved && person?.roles.includes("coach") && person.team ? { coachTeam: person.team.slug } : {}),
     canFinance: approved && !!person?.roles.some((r) => (FINANCE_ROLES as readonly string[]).includes(r)),
     switcher: !!rootDomain(),
   };

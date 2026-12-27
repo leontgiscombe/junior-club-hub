@@ -643,7 +643,7 @@ export default function TrainingPlans() {
           <button
             onClick={() => load(key)}
             disabled={loading || !key}
-            className="w-full py-3 rounded-xl bg-green-600 text-white font-bold hover:bg-green-700 disabled:opacity-40 cursor-pointer"
+            className="w-full py-3 rounded-xl bg-green-700 text-white font-bold hover:bg-green-800 disabled:opacity-40 cursor-pointer"
           >
             {loading ? "Loading…" : "Open Training Plans"}
           </button>
@@ -1220,7 +1220,7 @@ export default function TrainingPlans() {
           <button
             onClick={saveDrill}
             disabled={saving || !form.title.trim()}
-            className="cursor-pointer rounded-xl bg-green-600 px-4 py-2 text-sm font-bold text-white hover:bg-green-700 disabled:opacity-40"
+            className="cursor-pointer rounded-xl bg-green-700 px-4 py-2 text-sm font-bold text-white hover:bg-green-800 disabled:opacity-40"
           >
             {saving ? "Saving…" : "Save Drill"}
           </button>
@@ -1257,7 +1257,7 @@ export default function TrainingPlans() {
           {canEdit && (
             <button
               onClick={() => setDrillForm({ ...BLANK_DRILL, ageGroup: shownBand })}
-              className="shrink-0 cursor-pointer rounded-xl bg-green-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-green-700"
+              className="shrink-0 cursor-pointer rounded-xl bg-green-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-green-800"
             >
               + New Drill
             </button>
@@ -1540,7 +1540,7 @@ export default function TrainingPlans() {
               </span>
             </button>
           )}
-          <button onClick={close} className="w-full cursor-pointer rounded-xl bg-green-600 py-3 text-sm font-bold text-white hover:bg-green-700">
+          <button onClick={close} className="w-full cursor-pointer rounded-xl bg-green-700 py-3 text-sm font-bold text-white hover:bg-green-800">
             Done
           </button>
         </Sheet>
@@ -1811,7 +1811,7 @@ export default function TrainingPlans() {
               <button
                 onClick={savePlan}
                 disabled={saving}
-                className="cursor-pointer rounded-xl bg-green-600 px-4 py-2 text-sm font-bold text-white hover:bg-green-700 disabled:opacity-40"
+                className="cursor-pointer rounded-xl bg-green-700 px-4 py-2 text-sm font-bold text-white hover:bg-green-800 disabled:opacity-40"
               >
                 {saving ? "Saving…" : "Save Plan"}
               </button>

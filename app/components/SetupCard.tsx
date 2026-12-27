@@ -3,7 +3,7 @@
 // "Set up your club", on Home and Coach Admin for the club's admins
 // (lib/setupChecklist.ts): each step ticks itself when it's done, a tap goes
 // straight to where it's done, and the ones about checking something have a
-// Done button. Gone once everything's done, or hidden by the admin.
+// Done button. Shows the next step, and the rest on a tap. Gone once everything's done, or hidden by the admin.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -13,6 +13,7 @@ import { ask } from "@/lib/dialog";
 export default function SetupCard({ steps }: { steps: SetupStep[] }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [all, setAll] = useState(false);
   const done = steps.filter((s) => s.done).length;
   const next = steps.find((s) => !s.done);
 
@@ -32,19 +33,19 @@ export default function SetupCard({ steps }: { steps: SetupStep[] }) {
             if (await ask("Hide the set-up steps? You can find everything in Coach Admin → Settings.")) send({ action: "hide" });
           }}
           disabled={busy}
-          className="text-sm font-semibold text-gray-400 hover:text-gray-600 disabled:opacity-40 dark:hover:text-gray-200"
+          className="-my-3 -mr-3 min-h-11 px-3 text-sm font-semibold text-gray-400 hover:text-gray-600 disabled:opacity-40 dark:hover:text-gray-200"
         >
           Hide
         </button>
       </div>
       <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
-        {done} of {steps.length} done{next ? ` · next: ${next.title.toLowerCase()}` : ""}
+        {done} of {steps.length} done
       </p>
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-white/10">
         <div className="h-full rounded-full bg-green-600 transition-[width]" style={{ width: `${Math.round((done / steps.length) * 100)}%` }} />
       </div>
       <ol className="mt-3 divide-y divide-gray-100 dark:divide-white/10">
-        {steps.map((s) => {
+        {(all ? steps : steps.filter((s) => s === next)).map((s) => {
           const inner = (
             <>
               <span
@@ -92,6 +93,13 @@ export default function SetupCard({ steps }: { steps: SetupStep[] }) {
           );
         })}
       </ol>
+      <button
+        onClick={() => setAll(!all)}
+        aria-expanded={all}
+        className="-mb-2 min-h-11 w-full border-t border-gray-100 pt-1 text-sm font-semibold text-green-700 dark:border-white/10 dark:text-green-400"
+      >
+        {all ? "Show Less" : `Show All ${steps.length} Steps`}
+      </button>
     </section>
   );
 }

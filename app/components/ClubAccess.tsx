@@ -143,7 +143,7 @@ export function JoiningScreen({ adminKey, clubName }: { adminKey: string; clubNa
           {canShare && (
             <button
               onClick={() => navigator.share({ title: `Join ${clubName}`, text: `Join ${clubName} on the club's app — the club code is ${snap.code}`, url: snap.joinUrl }).catch(() => {})}
-              className="cursor-pointer rounded-xl bg-green-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-green-700"
+              className="cursor-pointer rounded-xl bg-green-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-green-800"
             >
               Share Join Link
             </button>
@@ -236,7 +236,7 @@ function InviteCard({ snap, busy, act }: { snap: AccessSnap; busy: boolean; act:
           }
         }}
         disabled={busy || !email.includes("@") || !shownRoles.length}
-        className="mt-3 cursor-pointer rounded-xl bg-green-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-green-700 disabled:opacity-40"
+        className="mt-3 cursor-pointer rounded-xl bg-green-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-green-800 disabled:opacity-40"
       >
         Send Invite
       </button>

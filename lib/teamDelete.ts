@@ -6,6 +6,7 @@
 // once its name is typed (app/api/teams/delete). Server only.
 import { childrenOf, kvCall, type Person } from "./access";
 import { FA_SETUP_KEY } from "./faSetup";
+import { FA_SYNCED_KEY } from "./faSynced";
 import { financeKeys } from "./financeStorage";
 import { getKv } from "./kv";
 import { changePerson, listPeople } from "./people";
@@ -71,6 +72,7 @@ export async function deleteTeamForGood(tenant: string, team: string): Promise<v
     g.requests.length ? g.kv.hdel("kit_requests", ...g.requests) : null,
     g.plan ? g.kv.hdel("training_plans", team) : null,
     g.kv.hdel(FA_SETUP_KEY, team),
+    g.kv.hdel(FA_SYNCED_KEY, team),
     g.kv.del(`kit_submissions:${team}`),
     kvCall(["DEL", fk.data(team), fk.auth(team), fk.devices(team), fk.escrow(team)]),
     // the squad players, and what's only theirs: photos, devices, medical notes

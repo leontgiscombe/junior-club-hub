@@ -130,6 +130,21 @@ export interface SyncResult {
   error?: string;
 }
 
+/** When a team was last synced, on anyone's device, and whether its coaches have been asked to since. */
+export type FaSynced = { at: string; asked?: boolean };
+
+const ASK_AFTER_DAYS = 5;
+
+/**
+ * Whether to ask a team's coaches to sync: nobody's device has for five days,
+ * so games a league only shows a week ahead could be missed. Once, until it's
+ * synced again, and not in June or July, between seasons.
+ */
+export function syncOverdue(synced: FaSynced, now: Date): boolean {
+  if (synced.asked || now.getUTCMonth() === 5 || now.getUTCMonth() === 6) return false;
+  return now.getTime() - Date.parse(synced.at) >= ASK_AFTER_DAYS * 86_400_000;
+}
+
 const NEW_CODE = "If the team has changed league or division, it needs a new Full-Time code.";
 
 /**

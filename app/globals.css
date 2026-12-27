@@ -285,3 +285,8 @@ input[type="datetime-local"]::-webkit-date-and-time-value {
 .fixture-wizard textarea {
   scroll-margin-bottom: calc(8rem + env(safe-area-inset-bottom));
 }
+
+/* iPhones zoom the page in when a field smaller than 16px is tapped */
+:is(input, select, textarea):is(.text-xs, .text-sm, .text-\[15px\]) {
+  font-size: 1rem;
+}

@@ -3,6 +3,7 @@
 // the club from the request unless one is named (the reminders job goes
 // through every club); on the platform's own site they give the defaults.
 import { cache } from "react";
+import { sharedMap } from "./shared";
 import { redirect } from "next/navigation";
 import { CLUB } from "@/club.config";
 import {
@@ -67,7 +68,7 @@ async function kvFor(tenant?: string) {
 // asking the database on every tap. A save here forgets the club's at once;
 // another server (a preview's) sees the change within KEEP_MS.
 const KEEP_MS = 30_000;
-const kept = new Map<string, { at: number; value: Promise<unknown> }>();
+const kept = sharedMap<{ at: number; value: Promise<unknown> }>("settings");
 
 /** `key` from the club's database, kept for KEEP_MS; a failed read isn't kept. */
 async function keptGet<T>(tenant: string | undefined, key: string): Promise<T | null> {

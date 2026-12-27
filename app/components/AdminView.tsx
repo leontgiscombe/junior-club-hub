@@ -12,7 +12,7 @@ import { KIT_EXTRAS, NOT_NEEDED, type KitExtra } from "@/lib/clubSettings";
 import { KIT_ITEMS, type KitItem } from "@/lib/kitItems";
 import { haptic } from "@/lib/haptics";
 import { ask, toast } from "@/lib/dialog";
-import { EmptyState, GateIcon, Icon } from "./Icons";
+import { EmptyState, GateIcon } from "./Icons";
 import TeamPicker from "./TeamPicker";
 import SwipeRow from "./SwipeRow";
 
@@ -316,7 +316,7 @@ export default function AdminView({ lockedTeam }: { lockedTeam?: TeamSlug }) {
           <button
             onClick={() => load(key, team)}
             disabled={loading || !key}
-            className="w-full py-3 rounded-xl bg-green-600 text-white font-bold hover:bg-green-700 disabled:opacity-40 cursor-pointer"
+            className="w-full py-3 rounded-xl bg-green-700 text-white font-bold hover:bg-green-800 disabled:opacity-40 cursor-pointer"
           >
             {loading ? "Loading…" : "View Responses"}
           </button>
@@ -453,7 +453,7 @@ export default function AdminView({ lockedTeam }: { lockedTeam?: TeamSlug }) {
                             onClick={async () => {
                               for (const r of waiting) await changeRequest(r.id, { done: true });
                             }}
-                            className="mt-1 w-full cursor-pointer rounded-xl bg-green-600 py-2 text-sm font-bold text-white hover:bg-green-700"
+                            className="mt-1 w-full cursor-pointer rounded-xl bg-green-700 py-2 text-sm font-bold text-white hover:bg-green-800"
                           >
                             ✓ Mark All Done for {g.name.split(" ")[0]}
                           </button>
@@ -529,49 +529,38 @@ export default function AdminView({ lockedTeam }: { lockedTeam?: TeamSlug }) {
         {submissions.length === 0 ? (
           <EmptyState icon="shirt" title="No sizes yet" body={`Parents' kit sizes for ${teamName(team)} show here as they send them.`} />
         ) : (
-          <div className="flex flex-col gap-3">
+          <ul className="divide-y divide-gray-100 overflow-hidden rounded-3xl bg-white shadow-sm dark:divide-white/10 dark:bg-[#1c1c1e]">
             {sorted.map((s) => (
-              <div
-                key={s.id}
-                className="rounded-3xl bg-white p-4 shadow-sm dark:bg-[#1c1c1e]"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="wrap-anywhere font-bold text-gray-900 dark:text-gray-50">{s.childName}</p>
-                    <p className="text-xs text-gray-400 mt-0.5">{formatDate(s.submittedAt)}</p>
-                  </div>
-                  <button
-                    onClick={() => handleDelete(s.id)}
-                    disabled={deleting === s.id}
-                    className="text-gray-300 hover:text-red-400 text-lg leading-none cursor-pointer"
-                    title="Remove"
-                  >
-                    {deleting === s.id ? "…" : "✕"}
-                  </button>
+              <li key={s.id} className="flex items-center gap-2 py-2.5 pl-4 pr-1">
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-baseline gap-2">
+                    <span className="wrap-anywhere min-w-0 flex-1 font-bold text-gray-900 dark:text-gray-50">{s.childName}</span>
+                    <span className="shrink-0 text-xs text-gray-500 dark:text-gray-400">{formatDate(s.submittedAt).split(",")[0]}</span>
+                  </p>
+                  <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-gray-500 dark:text-gray-400">
+                    {[
+                      { label: "Shirt", value: s.shirtSize },
+                      { label: "Shorts", value: s.shortsSize },
+                      { label: "Socks", value: s.socksSize },
+                      ...extrasIn(sorted, CLUB.kitExtras).map((e) => ({ label: KIT_EXTRAS[e].short, value: s.extras?.[e] ?? "—" })),
+                    ].map(({ label, value }) => (
+                      <span key={label}>
+                        {label} <span className="font-bold text-green-700 dark:text-green-400">{value}</span>
+                      </span>
+                    ))}
+                  </p>
                 </div>
-                <div className="mt-3 grid grid-cols-3 gap-3">
-                  {[
-                    { icon: <Icon name="shirt" className="h-3.5 w-3.5" />, label: "Shirt", value: s.shirtSize },
-                    { icon: <Icon name="shorts" className="h-3.5 w-3.5" />, label: "Shorts", value: s.shortsSize },
-                    { icon: <Icon name="socks" className="h-3.5 w-3.5" />, label: "Socks", value: s.socksSize },
-                    ...extrasIn(sorted, CLUB.kitExtras).map((e) => ({
-                      icon: null as React.ReactNode,
-                      label: KIT_EXTRAS[e].short,
-                      value: s.extras?.[e] ?? "—",
-                    })),
-                  ].map(({ icon, label, value }) => (
-                    <div
-                      key={label}
-                      className="bg-green-50 rounded-xl py-2 text-center dark:bg-green-400/10"
-                    >
-                      <p className="flex items-center justify-center gap-1 text-xs text-gray-500 dark:text-gray-400">{icon}{label}</p>
-                      <p className={`font-extrabold text-green-700 mt-0.5 dark:text-green-400 ${value.length > 4 ? "text-sm" : "text-base"}`}>{value}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
+                <button
+                  onClick={() => handleDelete(s.id)}
+                  disabled={deleting === s.id}
+                  className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center text-gray-400 hover:text-red-500"
+                  aria-label={`Remove ${s.childName}'s sizes`}
+                >
+                  {deleting === s.id ? "…" : "✕"}
+                </button>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
         </div>
         </div>

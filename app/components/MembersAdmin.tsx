@@ -203,7 +203,7 @@ export default function MembersAdmin() {
           <button
             onClick={() => load(key)}
             disabled={busy || !key}
-            className="w-full cursor-pointer rounded-xl bg-green-600 py-3 font-bold text-white hover:bg-green-700 disabled:opacity-40"
+            className="w-full cursor-pointer rounded-xl bg-green-700 py-3 font-bold text-white hover:bg-green-800 disabled:opacity-40"
           >
             {busy ? "Loading…" : "Open Members"}
           </button>
@@ -672,7 +672,7 @@ function PendingPerson({
           <span className="block text-sm text-gray-500 dark:text-gray-400">{[describe(person), `asked ${when(person.createdAt)}`].filter(Boolean).join(" · ")}</span>
         </span>
         {step === null ? (
-          <button onClick={() => setStep(0)} className="shrink-0 rounded-xl bg-green-600 px-4 py-2 text-sm font-bold text-white hover:bg-green-700">
+          <button onClick={() => setStep(0)} className="shrink-0 rounded-xl bg-green-700 px-4 py-2 text-sm font-bold text-white hover:bg-green-800">
             Review
           </button>
         ) : (
@@ -814,7 +814,7 @@ function PendingChild({
         <button
           onClick={() => onDecide({ action: "approveChild", userId: person.userId, childId: child.id, link, team })}
           disabled={busy}
-          className="rounded-xl bg-green-600 px-4 py-2 text-sm font-bold text-white hover:bg-green-700 disabled:opacity-40"
+          className="rounded-xl bg-green-700 px-4 py-2 text-sm font-bold text-white hover:bg-green-800 disabled:opacity-40"
         >
           Add to Squad
         </button>
@@ -1023,7 +1023,7 @@ function PlayerProfile({
             <button
               onClick={() => onPlayer({ edit: { id: player.id, name: name.trim() || player.name, position } })}
               disabled={busy || !name.trim()}
-              className="mt-2 w-full rounded-2xl bg-green-600 py-3 text-[16px] font-bold text-white hover:bg-green-700 disabled:opacity-40"
+              className="mt-2 w-full rounded-2xl bg-green-700 py-3 text-[16px] font-bold text-white hover:bg-green-800 disabled:opacity-40"
             >
               {busy ? "Saving…" : "Save Changes"}
             </button>

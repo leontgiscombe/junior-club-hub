@@ -269,7 +269,7 @@ export default function AdminHome({
                 </p>
                 <Link
                   href="/join?as=coach"
-                  className="mb-4 block w-full rounded-xl bg-green-600 py-3 text-center font-bold text-white hover:bg-green-700"
+                  className="mb-4 block w-full rounded-xl bg-green-700 py-3 text-center font-bold text-white hover:bg-green-800"
                 >
                   Request to Join as a Coach
                 </Link>
@@ -279,7 +279,7 @@ export default function AdminHome({
               <>
                 <Link
                   href="/signin?next=/admin"
-                  className="mb-3 block w-full rounded-xl bg-green-600 py-3 text-center font-bold text-white hover:bg-green-700"
+                  className="mb-3 block w-full rounded-xl bg-green-700 py-3 text-center font-bold text-white hover:bg-green-800"
                 >
                   Sign In with Your Email
                 </Link>

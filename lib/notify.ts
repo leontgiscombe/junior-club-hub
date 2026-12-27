@@ -119,7 +119,7 @@ export async function notifyJoinRequest(
     await pushTo(tenant, people, emails.size, "Join request", {
       title: "New request to join",
       body: `${line} Tap to approve or decline.`,
-      url: "/admin/members",
+      url: "/admin/members#waiting",
     });
   } catch (e) {
     console.error("Join request alerts not sent:", e);
@@ -201,7 +201,7 @@ export async function notifyChildRequest(
     await pushTo(tenant, people, emails.size, "Child request", {
       title: "A child to approve",
       body: `${line} Tap to approve or decline.`,
-      url: "/admin/members",
+      url: "/admin/members#waiting",
     });
   } catch (e) {
     console.error("Child request alerts not sent:", e);
@@ -220,6 +220,7 @@ const KIND: Record<string, InboxKind> = {
   "Kit sorted": "kit",
   Fixture: "fixture",
   "Full-Time result": "fixture",
+  "Full-Time sync": "fixture",
 };
 
 /**
@@ -321,6 +322,23 @@ export async function notifyFaResults(
     return people.length;
   } catch (e) {
     console.error("Full-Time result reminders not sent:", e);
+    return 0;
+  }
+}
+
+/** Ask a team's coaches to open the hub, so its fixtures are brought in from Full-Time (lib/faSynced.ts). How many it was for. Never throws. */
+export async function notifyFaSync(tenant: string, request: { team: string; teamName: string }): Promise<number> {
+  try {
+    const people = coachesFor(await listPeople(tenant), request.team);
+    if (!people.length) return 0;
+    await pushTo(tenant, people, 0, "Full-Time sync", {
+      title: "Check for new fixtures",
+      body: `Nobody has checked FA Full-Time for ${request.teamName}'s games in the last few days. Tap to check now.`,
+      url: `/admin/fixtures?team=${encodeURIComponent(request.team)}`,
+    });
+    return people.length;
+  } catch (e) {
+    console.error("Full-Time sync reminder not sent:", e);
     return 0;
   }
 }

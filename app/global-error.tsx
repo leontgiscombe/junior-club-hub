@@ -60,7 +60,7 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
               : "Sorry — that page hit a problem. We’ve been told about it."}
           </p>
           <div className="mt-5 flex justify-center gap-3">
-            <button onClick={() => retry()} className="rounded-xl bg-green-600 px-5 py-3 font-bold text-white hover:bg-green-700">
+            <button onClick={() => retry()} className="rounded-xl bg-green-700 px-5 py-3 font-bold text-white hover:bg-green-800">
               Try Again
             </button>
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
