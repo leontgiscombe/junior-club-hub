@@ -32,7 +32,7 @@ export default async function PausedPage() {
                 : "A club admin chooses a plan, from £4.99 a month, and the hub opens again straight away."}
             </p>
             {/* in the App Store app, the plans are bought with In-App Purchase (app/plans/AppPlans.tsx) */}
-            <Link href="/plans" className="mt-5 block rounded-xl bg-green-600 py-3.5 font-bold text-white hover:bg-green-700">
+            <Link href="/plans" className="mt-5 block rounded-xl bg-green-700 py-3.5 font-bold text-white hover:bg-green-800">
               See the Plans
             </Link>
             <Link href="/support#contact" className="mt-3 block text-sm font-semibold text-gray-500 hover:text-green-700 dark:text-gray-400">

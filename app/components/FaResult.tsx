@@ -137,7 +137,7 @@ function SetUp({ setup, teamName, onSave, onCancel }: {
             Cancel
           </button>
         )}
-        <button onClick={save} disabled={!way || saving} className="min-h-10 flex-1 cursor-pointer rounded-xl bg-green-600 text-sm font-bold text-white hover:bg-green-700 disabled:opacity-40">
+        <button onClick={save} disabled={!way || saving} className="min-h-10 flex-1 cursor-pointer rounded-xl bg-green-700 text-sm font-bold text-white hover:bg-green-800 disabled:opacity-40">
           {saving ? "Saving…" : "Save"}
         </button>
       </div>
@@ -231,7 +231,7 @@ export default function FaResult({ match, setup, onSetup, teamName, playerName, 
             </button>
           </div>
           {messages && (
-            <a href={messages} className="grid min-h-11 place-items-center rounded-xl bg-green-600 px-4 text-sm font-bold text-white hover:bg-green-700">
+            <a href={messages} className="grid min-h-11 place-items-center rounded-xl bg-green-700 px-4 text-sm font-bold text-white hover:bg-green-800">
               Open Messages
             </a>
           )}

@@ -28,7 +28,7 @@ export default async function EditGame({ params, searchParams }: { params: Promi
   return (
     <main className="themed min-h-screen bg-[#f2f2f7] text-gray-900 dark:bg-black dark:text-gray-50">
       <NoTabBar />
-      <TopBar title="Edit game" href={`/admin/fixtures/${id}`} />
+      <TopBar title="Edit Game" href={`/admin/fixtures/${id}`} />
       <div className="mx-auto max-w-xl px-4">
         <FixtureWizard
           matchId={match.id}

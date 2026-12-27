@@ -666,7 +666,7 @@ export default function StatsTracker() {
           <button
             onClick={() => load(key)}
             disabled={loading || !key}
-            className="w-full py-3 rounded-xl bg-green-600 text-white font-bold hover:bg-green-700 disabled:opacity-40 cursor-pointer"
+            className="w-full py-3 rounded-xl bg-green-700 text-white font-bold hover:bg-green-800 disabled:opacity-40 cursor-pointer"
           >
             {loading ? "Loading…" : "Open Stats"}
           </button>
@@ -781,7 +781,7 @@ export default function StatsTracker() {
               <button
                 type="submit"
                 disabled={!bulkText.trim() || adding}
-                className="mt-3 w-full rounded-xl bg-green-600 px-5 py-2.5 font-bold text-white shadow-sm hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                className="mt-3 w-full rounded-xl bg-green-700 px-5 py-2.5 font-bold text-white shadow-sm hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
               >
                 {adding ? "Adding…" : "Add All"}
               </button>
@@ -803,7 +803,7 @@ export default function StatsTracker() {
               <button
                 type="submit"
                 disabled={!name.trim() || adding}
-                className="shrink-0 px-5 py-2.5 rounded-xl bg-green-600 text-white font-bold hover:bg-green-700 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+                className="shrink-0 px-5 py-2.5 rounded-xl bg-green-700 text-white font-bold hover:bg-green-800 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
               >
                 {adding ? "Adding…" : "Add"}
               </button>
@@ -1185,7 +1185,7 @@ export default function StatsTracker() {
                               <button
                                 onClick={() => bump(p, s.field, 1)}
                                 disabled={!!busyId}
-                                className="h-8 w-8 rounded-lg bg-green-600 text-white font-bold text-lg leading-none hover:bg-green-700 cursor-pointer"
+                                className="h-8 w-8 rounded-lg bg-green-700 text-white font-bold text-lg leading-none hover:bg-green-800 cursor-pointer"
                                 aria-label={`Increase ${s.label} for ${p.name}`}
                               >
                                 +
@@ -1254,7 +1254,7 @@ export default function StatsTracker() {
                 <button
                   type="submit"
                   disabled={!newSeason.trim() || archiving}
-                  className="shrink-0 px-4 py-2.5 rounded-xl bg-green-600 text-white font-bold hover:bg-green-700 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+                  className="shrink-0 px-4 py-2.5 rounded-xl bg-green-700 text-white font-bold hover:bg-green-800 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
                 >
                   {archiving ? "Archiving…" : "Archive & Reset"}
                 </button>

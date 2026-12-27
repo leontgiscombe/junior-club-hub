@@ -133,7 +133,7 @@ export default function JoinForm({
       <div className="mt-6 text-center">
         <h2 className="text-lg font-extrabold text-gray-900 dark:text-gray-50">Not approved</h2>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">A coach didn&apos;t approve this request. If that&apos;s a mistake, speak to your coach, then ask again.</p>
-        <button onClick={() => setAskAgain(true)} className="mt-5 w-full rounded-xl bg-green-600 py-3 font-bold text-white hover:bg-green-700">
+        <button onClick={() => setAskAgain(true)} className="mt-5 w-full rounded-xl bg-green-700 py-3 font-bold text-white hover:bg-green-800">
           Ask Again
         </button>
       </div>
@@ -163,7 +163,7 @@ export default function JoinForm({
           <span className="mt-1 block text-xs text-gray-400">Your coach can give you this.</span>
         </label>
         {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-400/10 dark:text-red-300">{error}</p>}
-        <button disabled={busy || !code.trim()} className="rounded-xl bg-green-600 py-3.5 font-bold text-white hover:bg-green-700 disabled:opacity-50">
+        <button disabled={busy || !code.trim()} className="rounded-xl bg-green-700 py-3.5 font-bold text-white hover:bg-green-800 disabled:opacity-50">
           {busy ? "Checking…" : "Next"}
         </button>
         {account ? (
@@ -352,7 +352,7 @@ export default function JoinForm({
       {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-400/10 dark:text-red-300">{error}</p>}
       {/* "You are a…" moves on when one is tapped */}
       {step !== "who" && (
-        <button disabled={busy} className="rounded-xl bg-green-600 py-3.5 font-bold text-white hover:bg-green-700 disabled:opacity-50">
+        <button disabled={busy} className="rounded-xl bg-green-700 py-3.5 font-bold text-white hover:bg-green-800 disabled:opacity-50">
           {last ? (busy ? "Sending…" : "Ask to Join") : "Next"}
         </button>
       )}

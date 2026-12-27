@@ -19,6 +19,12 @@ export function relativeDay(date: string, today = ukToday()): string {
   return date === today ? "Today" : date === tomorrow ? "Tomorrow" : dayWords(date, { weekday: "long", day: "numeric", month: "short" });
 }
 
+/** "Today", "Tomorrow" or "Sat", for a list with the date beside it. */
+export function shortDay(date: string, today = ukToday()): string {
+  const day = relativeDay(date, today);
+  return day === "Today" || day === "Tomorrow" ? day : dayWords(date, { weekday: "short" });
+}
+
 /** A game in one line, for alerts: "Postponed · Sat 29 Nov · Meet 09:30 · KO 10:00 · Away". */
 export function fixtureWhen(m: Pick<Match, "date" | "time" | "meetTime" | "home" | "calledOff">): string {
   return [

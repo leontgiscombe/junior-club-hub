@@ -332,7 +332,7 @@ export default function KitForm({ team, squad, extras = [], fixedChild, initial,
       {error && <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700 dark:bg-red-400/10 dark:text-red-300 dark:border-red-400/30">{error}</div>}
 
       <button type="submit" disabled={!canSubmit}
-        className="mt-2 w-full py-4 rounded-xl text-base font-bold text-white bg-green-600 hover:bg-green-700 active:scale-95 shadow-md transition-all cursor-pointer disabled:bg-gray-300 disabled:shadow-none disabled:cursor-not-allowed disabled:scale-100">
+        className="mt-2 w-full py-4 rounded-xl text-base font-bold text-white bg-green-700 hover:bg-green-800 active:scale-95 shadow-md transition-all cursor-pointer disabled:bg-gray-300 disabled:shadow-none disabled:cursor-not-allowed disabled:scale-100">
         {submitting ? "Sending…" : "Send Sizes"}
       </button>
       {!canSubmit && !submitting && (

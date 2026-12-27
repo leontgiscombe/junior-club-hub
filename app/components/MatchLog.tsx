@@ -434,7 +434,7 @@ export default function MatchLog() {
           <button
             onClick={() => load(key)}
             disabled={loading || !key}
-            className="w-full py-3 rounded-xl bg-green-600 text-white font-bold hover:bg-green-700 disabled:opacity-40 cursor-pointer"
+            className="w-full py-3 rounded-xl bg-green-700 text-white font-bold hover:bg-green-800 disabled:opacity-40 cursor-pointer"
           >
             {loading ? "Loading…" : "Open Match Log"}
           </button>
@@ -708,7 +708,7 @@ export default function MatchLog() {
             <button
               type="submit"
               disabled={!opponent.trim() || !date || adding}
-              className="rounded-xl bg-green-600 px-5 py-2.5 font-bold text-white shadow-sm hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+              className="rounded-xl bg-green-700 px-5 py-2.5 font-bold text-white shadow-sm hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
             >
               {adding ? "Adding…" : "Add Game"}
             </button>
@@ -833,7 +833,7 @@ export default function MatchLog() {
                       <button
                         onClick={() => saveEdit(m)}
                         disabled={!draft.opponent.trim() || !draft.date || busyId === m.id}
-                        className="rounded-xl bg-green-600 px-5 py-2.5 font-bold text-white shadow-sm hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                        className="rounded-xl bg-green-700 px-5 py-2.5 font-bold text-white shadow-sm hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                       >
                         {busyId === m.id ? "Saving…" : "Save Changes"}
                       </button>
@@ -974,7 +974,7 @@ export default function MatchLog() {
                       patch(m.id, { action: "our-goals", ourGoals: m.goals.length + 1 })
                     }
                     disabled={busyId === m.id}
-                    className="h-7 w-7 cursor-pointer rounded-lg bg-green-600 text-base font-bold leading-none text-white hover:bg-green-700 disabled:opacity-40"
+                    className="h-7 w-7 cursor-pointer rounded-lg bg-green-700 text-base font-bold leading-none text-white hover:bg-green-800 disabled:opacity-40"
                     aria-label={`More goals for ${teamName(m.team)}`}
                     title="Adds a goal with no scorer recorded — name it above if you remember"
                   >
@@ -1011,7 +1011,7 @@ export default function MatchLog() {
                       })
                     }
                     disabled={busyId === m.id}
-                    className="h-7 w-7 cursor-pointer rounded-lg bg-green-600 text-base font-bold leading-none text-white hover:bg-green-700 disabled:opacity-40"
+                    className="h-7 w-7 cursor-pointer rounded-lg bg-green-700 text-base font-bold leading-none text-white hover:bg-green-800 disabled:opacity-40"
                     aria-label={`More goals for ${m.opponent}`}
                   >
                     +
@@ -1111,7 +1111,7 @@ export default function MatchLog() {
                   <button
                     onClick={() => addGoal(m)}
                     disabled={!scorerFor[m.id] || busyId === m.id}
-                    className="shrink-0 cursor-pointer rounded-lg bg-green-600 px-3 py-1.5 text-sm font-bold text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="shrink-0 cursor-pointer rounded-lg bg-green-700 px-3 py-1.5 text-sm font-bold text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Add Goal
                   </button>
@@ -1307,7 +1307,7 @@ export default function MatchLog() {
                   {!m.calledOff && !isPlayed(m) && !expanded.includes(m.id) && (
                     <button
                       onClick={() => { setExpanded((prev) => [...prev, m.id]); setLogStep(0); }}
-                      className="mb-2 min-h-10 w-full cursor-pointer rounded-xl bg-green-600 text-sm font-bold text-white hover:bg-green-700"
+                      className="mb-2 min-h-10 w-full cursor-pointer rounded-xl bg-green-700 text-sm font-bold text-white hover:bg-green-800"
                     >
                       Log the Game
                     </button>

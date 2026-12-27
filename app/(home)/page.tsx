@@ -282,6 +282,22 @@ export default async function Home() {
           </Link>
         )}
 
+        {/* a parent in the club whose child isn't yet: without one there's nothing else to show */}
+        {isParentView && person?.roles.includes("parent") && !person.roles.includes("player") && !kids.some((k) => !k.pending) && (
+          <Link href="/account" className={`press ${card} flex items-center gap-4 px-4 py-3.5`}>
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-green-50 text-2xl dark:bg-green-400/10" aria-hidden="true">
+              {kids.length ? "⏳" : "👋"}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold">{kids.length ? `Waiting for a coach to approve your ${kids.length > 1 ? "children" : "child"}` : "Add your child"}</span>
+              <span className={`block text-sm ${sub}`}>
+                {kids.length ? "Their team's games, training and results show here once they do" : "Then their team's games, training and results show here"}
+              </span>
+            </span>
+            <Chevron />
+          </Link>
+        )}
+
         {trial?.kind === "trial" && trial.daysLeft <= 7 && (
           <Link
             href="/plans"
@@ -314,7 +330,7 @@ export default async function Home() {
         {/* coaches: anyone waiting for approval */}
         {waiting > 0 && (
           <Link
-            href="/admin/members"
+            href="/admin/members#waiting"
             className="press flex items-center gap-4 rounded-3xl bg-amber-50 px-4 py-3.5 text-amber-900 dark:bg-amber-400/10 dark:text-amber-200"
           >
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-200/70 dark:bg-amber-400/20">

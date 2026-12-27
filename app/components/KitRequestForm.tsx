@@ -257,7 +257,7 @@ export default function KitRequestForm({
           <button
             onClick={send}
             disabled={!basket.length || busy}
-            className="w-full cursor-pointer rounded-xl bg-green-600 py-4 font-bold text-white shadow-md hover:bg-green-700 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:shadow-none dark:disabled:bg-white/15"
+            className="w-full cursor-pointer rounded-xl bg-green-700 py-4 font-bold text-white shadow-md hover:bg-green-800 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:shadow-none dark:disabled:bg-white/15"
           >
             {busy ? "Sending…" : basket.length ? `Send Request (${basket.reduce((n, l) => n + l.quantity, 0)})` : "Send Request"}
           </button>

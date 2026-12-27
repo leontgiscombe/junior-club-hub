@@ -119,7 +119,7 @@ export async function notifyJoinRequest(
     await pushTo(tenant, people, emails.size, "Join request", {
       title: "New request to join",
       body: `${line} Tap to approve or decline.`,
-      url: "/admin/members",
+      url: "/admin/members#waiting",
     });
   } catch (e) {
     console.error("Join request alerts not sent:", e);
@@ -201,7 +201,7 @@ export async function notifyChildRequest(
     await pushTo(tenant, people, emails.size, "Child request", {
       title: "A child to approve",
       body: `${line} Tap to approve or decline.`,
-      url: "/admin/members",
+      url: "/admin/members#waiting",
     });
   } catch (e) {
     console.error("Child request alerts not sent:", e);

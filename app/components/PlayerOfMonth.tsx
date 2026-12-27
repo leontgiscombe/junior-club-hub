@@ -325,7 +325,7 @@ export default function PlayerOfMonth({ posterFont }: { posterFont: string }) {
           <button
             onClick={() => load(key)}
             disabled={loading || !key}
-            className="w-full py-3 rounded-xl bg-green-600 text-white font-bold hover:bg-green-700 disabled:opacity-40 cursor-pointer"
+            className="w-full py-3 rounded-xl bg-green-700 text-white font-bold hover:bg-green-800 disabled:opacity-40 cursor-pointer"
           >
             {loading ? "Loading…" : "Open Player of the Month"}
           </button>
@@ -418,7 +418,7 @@ export default function PlayerOfMonth({ posterFont }: { posterFont: string }) {
             <StepBar steps={STEPS} step={step} canMove={!!winner} onChange={goTo} />
 
             {/* Step 1: the standings, to pick the winner */}
-            <div hidden={step !== 0} className="mb-4 rounded-lg bg-white p-4 shadow-sm dark:bg-[#1c1c1e]">
+            <div hidden={step !== 0} className="mb-4 rounded-3xl bg-white p-4 shadow-sm dark:bg-[#1c1c1e]">
               <p className="mb-1 text-[17px] font-bold text-gray-900 dark:text-gray-50">
                 Pick the Player
               </p>
@@ -617,7 +617,7 @@ export default function PlayerOfMonth({ posterFont }: { posterFont: string }) {
               <button
                 onClick={makeImage}
                 disabled={making || !winner}
-                className="w-full rounded-xl bg-green-600 py-3 font-bold text-white hover:bg-green-700 disabled:opacity-40 cursor-pointer"
+                className="w-full rounded-xl bg-green-700 py-3 font-bold text-white hover:bg-green-800 disabled:opacity-40 cursor-pointer"
               >
                 {making ? "Making the Image…" : image ? "Make the Image Again" : "Make the Image"}
               </button>
@@ -632,7 +632,7 @@ export default function PlayerOfMonth({ posterFont }: { posterFont: string }) {
                     {canShare && (
                       <button
                         onClick={shareImage}
-                        className="flex-1 rounded-xl bg-green-600 py-2.5 text-sm font-bold text-white hover:bg-green-700 cursor-pointer"
+                        className="flex-1 rounded-xl bg-green-700 py-2.5 text-sm font-bold text-white hover:bg-green-800 cursor-pointer"
                       >
                         Share
                       </button>

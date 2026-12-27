@@ -8,7 +8,7 @@ import { listMatches, type Match } from "@/lib/matchStorage";
 import { outcome } from "@/lib/record";
 import { getClub } from "@/lib/settings";
 import { invitedOf, myPlayersIn, readRepliesFor, squadOf } from "@/lib/fixtures";
-import { dayWords, gameTitle, kindLabel, relativeDay, ukToday } from "@/lib/fixtureFormat";
+import { dayWords, gameTitle, kindLabel, shortDay, ukToday } from "@/lib/fixtureFormat";
 import type { Player } from "@/lib/statsStorage";
 import { fixturesViewer } from "./viewer";
 
@@ -81,7 +81,7 @@ export default async function FixturesPage({ searchParams }: { searchParams: Pro
               aria-selected={view === id}
               className={`rounded-xl py-2 text-center text-sm font-bold ${view === id ? "bg-white shadow-sm dark:bg-[#2c2c2e]" : "text-gray-600 dark:text-gray-300"}`}
             >
-              {id === "upcoming" ? "Coming up" : "Results"}
+              {id === "upcoming" ? "Coming Up" : "Results"}
             </Link>
           ))}
         </div>
@@ -134,7 +134,7 @@ export default async function FixturesPage({ searchParams }: { searchParams: Pro
                       )}
                       {view === "results"
                         ? `${RESULT[outcome(m)].label} · ${dayWords(m.date, { weekday: "short", day: "numeric", month: "short" })}`
-                        : `${m.dateTbc ? "Date TBC · " : ""}${relativeDay(m.date, today)}${m.time && !m.calledOff ? ` · ${m.time}` : ""} · ${kindLabel(m).split(" · ")[0]}`}
+                        : `${m.dateTbc ? "Date TBC · " : ""}${shortDay(m.date, today)}${m.time && !m.calledOff ? ` · ${m.time}` : ""} · ${kindLabel(m).split(" · ")[0]}`}
                     </span>
                   </span>
                   {/* a parent: whether they still have to answer; a coach: how the squad's answered */}

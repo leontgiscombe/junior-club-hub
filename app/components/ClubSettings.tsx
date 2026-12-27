@@ -291,7 +291,7 @@ export default function ClubSettings() {
           <button
             onClick={() => load(key)}
             disabled={loading || !key}
-            className="w-full cursor-pointer rounded-xl bg-green-600 py-3 font-bold text-white hover:bg-green-700 disabled:opacity-40"
+            className="w-full cursor-pointer rounded-xl bg-green-700 py-3 font-bold text-white hover:bg-green-800 disabled:opacity-40"
           >
             {loading ? "Loading…" : "Open Settings"}
           </button>
@@ -433,7 +433,7 @@ export default function ClubSettings() {
                       alt=""
                       className="h-20 w-20 rounded-2xl border border-gray-100 bg-gray-50 object-contain p-1.5 dark:bg-white/5 dark:border-white/10"
                     />
-                    <label className="cursor-pointer rounded-xl bg-green-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-green-700">
+                    <label className="cursor-pointer rounded-xl bg-green-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-green-800">
                       {uploading === "crest" ? "Uploading…" : snap.crest ? "Change Crest" : "Upload Crest"}
                       <input
                         type="file"
@@ -486,7 +486,7 @@ export default function ClubSettings() {
                     style={{ aspectRatio: kitAspect(club.kitImage) }}
                   />
                   <div className="mt-3 flex flex-wrap items-center gap-4">
-                    <label className="cursor-pointer rounded-xl bg-green-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-green-700">
+                    <label className="cursor-pointer rounded-xl bg-green-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-green-800">
                       {uploading === "kit" ? "Uploading…" : snap.kitImage ? "Change Kit Picture" : "Upload Kit Picture"}
                       <input
                         type="file"

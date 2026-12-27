@@ -96,7 +96,7 @@ export function StepButtons({
           type="button"
           onClick={() => onChange(step + 1)}
           disabled={!canMove}
-          className="flex-[2] rounded-xl bg-green-600 py-3 font-bold text-white hover:bg-green-700 disabled:opacity-40 cursor-pointer"
+          className="flex-[2] rounded-xl bg-green-700 py-3 font-bold text-white hover:bg-green-800 disabled:opacity-40 cursor-pointer"
         >
           {nextLabel}
         </button>
@@ -106,7 +106,7 @@ export function StepButtons({
             type="button"
             onClick={finish.onClick}
             disabled={finish.disabled}
-            className="flex-[2] rounded-xl bg-green-600 py-3 font-bold text-white hover:bg-green-700 disabled:opacity-40 cursor-pointer"
+            className="flex-[2] rounded-xl bg-green-700 py-3 font-bold text-white hover:bg-green-800 disabled:opacity-40 cursor-pointer"
           >
             {finish.label}
           </button>

@@ -229,7 +229,7 @@ export default function StartScreen({
           <p className="text-sm text-gray-600 dark:text-gray-300">
             Ask your parent or coach to open your card in the club&apos;s app and tap <strong>Set Up a Device</strong>.
           </p>
-          <button onClick={() => setScanning(true)} disabled={busy} className="rounded-xl bg-green-600 py-3.5 font-bold text-white hover:bg-green-700 disabled:opacity-50">
+          <button onClick={() => setScanning(true)} disabled={busy} className="rounded-xl bg-green-700 py-3.5 font-bold text-white hover:bg-green-800 disabled:opacity-50">
             Scan the QR Code
           </button>
           <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wide text-gray-400">
@@ -269,7 +269,7 @@ export default function StartScreen({
               <p className="text-center text-sm text-gray-600 dark:text-gray-300">
                 Found <strong>{found.name || "your club"}</strong>.
               </p>
-              <a href={`${found.home}signin?next=${encodeURIComponent(`/join?code=${found.code}`)}`} className="rounded-xl bg-green-600 py-3.5 text-center font-bold text-white hover:bg-green-700">
+              <a href={`${found.home}signin?next=${encodeURIComponent(`/join?code=${found.code}`)}`} className="rounded-xl bg-green-700 py-3.5 text-center font-bold text-white hover:bg-green-800">
                 Sign In
               </a>
               <a href={found.join} className="rounded-xl border border-green-600 py-3 text-center font-bold text-green-700 dark:text-green-400">
@@ -290,7 +290,7 @@ export default function StartScreen({
                 aria-label="Your club code"
                 className={`${codeBox} uppercase`}
               />
-              <button disabled={busy || clubCode.replace(/[^A-Za-z0-9]/g, "").length !== 6} className="rounded-xl bg-green-600 py-3.5 font-bold text-white hover:bg-green-700 disabled:opacity-50">
+              <button disabled={busy || clubCode.replace(/[^A-Za-z0-9]/g, "").length !== 6} className="rounded-xl bg-green-700 py-3.5 font-bold text-white hover:bg-green-800 disabled:opacity-50">
                 {busy ? "Finding…" : "Find My Club"}
               </button>
             </form>

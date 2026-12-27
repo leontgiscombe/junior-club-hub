@@ -87,7 +87,7 @@ export function PlayerCareForm({ playerId, first, adminKey }: { playerId: string
         {saved?.updatedAt ? ` Last changed ${when(saved.updatedAt)}${saved.by ? ` by ${saved.by}` : ""}.` : ""}
       </p>
       {changed && (
-        <button onClick={save} disabled={busy} className="mt-2 w-full rounded-2xl bg-green-600 py-3 text-[16px] font-bold text-white hover:bg-green-700 disabled:opacity-40">
+        <button onClick={save} disabled={busy} className="mt-2 w-full rounded-2xl bg-green-700 py-3 text-[16px] font-bold text-white hover:bg-green-800 disabled:opacity-40">
           {busy ? "Saving…" : "Save Medical Details"}
         </button>
       )}

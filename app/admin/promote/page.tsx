@@ -51,7 +51,7 @@ export default async function Promote({ searchParams }: { searchParams: Promise<
           .flyer-print > div { transform: scale(calc(148 / 328.08)) !important; transform-origin: top left !important; }
         }
       `}</style>
-      <TopBar title="Posters & flyers" href="/admin" />
+      <TopBar title="Posters & Flyers" href="/admin" />
       <div className="mx-auto flex max-w-xl flex-col gap-4 px-4">
         <div className="grid grid-cols-2 gap-1 rounded-2xl bg-gray-200/70 p-1 dark:bg-white/10" role="tablist">
           <Link href="/admin/promote" replace role="tab" aria-selected={kind === "club"} className={tab(kind === "club")}>

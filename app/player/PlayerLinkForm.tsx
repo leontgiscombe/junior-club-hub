@@ -63,7 +63,7 @@ export default function PlayerLinkForm({ initialCode = "", root }: { initialCode
         type="button"
         onClick={() => setScanning(true)}
         disabled={busy}
-        className="flex items-center justify-center gap-2 rounded-xl bg-green-600 py-3.5 font-bold text-white hover:bg-green-700 disabled:opacity-50"
+        className="flex items-center justify-center gap-2 rounded-xl bg-green-700 py-3.5 font-bold text-white hover:bg-green-800 disabled:opacity-50"
       >
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
           <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10" />

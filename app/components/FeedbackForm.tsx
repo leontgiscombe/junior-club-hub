@@ -92,7 +92,7 @@ export default function FeedbackForm({ signedIn, initialKind = "question" }: { s
         </>
       )}
       {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-400/10 dark:text-red-300">{error}</p>}
-      <button disabled={busy || message.trim().length < 3} className="rounded-xl bg-green-600 py-3 font-bold text-white hover:bg-green-700 disabled:opacity-50">
+      <button disabled={busy || message.trim().length < 3} className="rounded-xl bg-green-700 py-3 font-bold text-white hover:bg-green-800 disabled:opacity-50">
         {busy ? "Sending…" : "Send"}
       </button>
       <p className="text-xs text-gray-500 dark:text-gray-400">

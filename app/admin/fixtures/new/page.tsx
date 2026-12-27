@@ -20,7 +20,7 @@ export default async function NewGame({ searchParams }: { searchParams: Promise<
   return (
     <main className="themed min-h-screen bg-[#f2f2f7] text-gray-900 dark:bg-black dark:text-gray-50">
       <NoTabBar />
-      <TopBar title="New game" href="/admin/fixtures" />
+      <TopBar title="New Game" href="/admin/fixtures" />
       <div className="mx-auto max-w-xl px-4">
         <FixtureWizard
           teams={teams}

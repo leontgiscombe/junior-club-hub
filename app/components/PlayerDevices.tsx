@@ -148,7 +148,7 @@ function Sheet({ playerId, first, adminKey, onClose }: { playerId: string; first
           <button
             onClick={newCode}
             disabled={busy}
-            className="w-full rounded-3xl bg-green-600 py-3.5 text-[16px] font-bold text-white hover:bg-green-700 disabled:opacity-40"
+            className="w-full rounded-3xl bg-green-700 py-3.5 text-[16px] font-bold text-white hover:bg-green-800 disabled:opacity-40"
           >
             Set Up a Device
           </button>

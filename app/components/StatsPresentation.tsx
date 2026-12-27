@@ -307,7 +307,7 @@ export default function StatsPresentation() {
           <button
             onClick={() => load(key, null)}
             disabled={loading || !key}
-            className="w-full py-3 rounded-xl bg-green-600 text-white font-bold hover:bg-green-700 disabled:opacity-40 cursor-pointer"
+            className="w-full py-3 rounded-xl bg-green-700 text-white font-bold hover:bg-green-800 disabled:opacity-40 cursor-pointer"
           >
             {loading ? "Loading…" : "Start Presentation"}
           </button>

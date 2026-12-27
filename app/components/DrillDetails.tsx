@@ -124,7 +124,7 @@ export function DrillDetails({ drill, adminKey }: { drill: Drill; adminKey: stri
           href={drill.videoUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="self-start rounded-full bg-green-600 px-3 py-1 text-xs font-bold text-white hover:bg-green-700"
+          className="self-start rounded-full bg-green-700 px-3 py-1 text-xs font-bold text-white hover:bg-green-800"
         >
           ▶ Watch video
         </a>

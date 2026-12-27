@@ -98,7 +98,7 @@ export default function SignInForm({
           <span className="mt-1 block text-xs text-gray-400">We&apos;ll email you a code — no password needed.</span>
         </label>
         {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-400/10 dark:text-red-300">{error}</p>}
-        <button disabled={busy} className="rounded-xl bg-green-600 py-3.5 font-bold text-white hover:bg-green-700 disabled:opacity-50">
+        <button disabled={busy} className="rounded-xl bg-green-700 py-3.5 font-bold text-white hover:bg-green-800 disabled:opacity-50">
           {busy ? "Sending…" : "Email Me a Code"}
         </button>
         {passkeys === "also" && (
@@ -127,7 +127,7 @@ export default function SignInForm({
         />
       </label>
       {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-400/10 dark:text-red-300">{error}</p>}
-      <button disabled={busy || code.replace(/\D/g, "").length !== 6} className="rounded-xl bg-green-600 py-3.5 font-bold text-white hover:bg-green-700 disabled:opacity-50">
+      <button disabled={busy || code.replace(/\D/g, "").length !== 6} className="rounded-xl bg-green-700 py-3.5 font-bold text-white hover:bg-green-800 disabled:opacity-50">
         {busy ? "Checking…" : "Sign In"}
       </button>
       <div className="flex justify-between text-sm font-semibold">
