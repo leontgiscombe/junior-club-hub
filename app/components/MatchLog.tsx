@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useTeams } from "./ClubProvider";
 import { useMyTeam } from "@/lib/myTeam";
 import FaSync from "./FaSync";
@@ -9,11 +9,13 @@ import FaResult from "./FaResult";
 import { isFaSent, onFullTime, type FaSetup } from "@/lib/faResult";
 import type { MatchKind } from "@/lib/matchStorage";
 import { countsTowardsRecord, outcome, seasonRecord } from "@/lib/record";
-import { cleanSheetCount, isCleanSheet, playedCount } from "@/lib/cleanSheets";
+import { cleanSheetCount, playedCount } from "@/lib/cleanSheets";
 import { accountKey, keyQuery, rememberCoachKey } from "./coachKey";
 import { ToolSkeleton } from "./Skeleton";
 import { ToolTabs, TopBar, useScreens, GateScreen } from "./SettingsUI";
-import { StepBar, StepButtons } from "./Steps";
+import LogGame from "./LogGame";
+import { SESSION_KEY } from "@/lib/access";
+import { dayWords, needsResult } from "@/lib/fixtureFormat";
 import { haptic } from "@/lib/haptics";
 import { ask } from "@/lib/dialog";
 import { EmptyState, GateIcon } from "./Icons";
@@ -51,6 +53,8 @@ interface Match {
   // postponed or cancelled: the game didn't go ahead ("" when it's on)
   calledOff: "" | "postponed" | "cancelled";
   kind: MatchKind;
+  // a date Full-Time has only pencilled in
+  dateTbc: boolean;
   // the game's id on FA Full-Time, and the score sent there (lib/faResult.ts)
   faId: string;
   faSent: string;
@@ -78,13 +82,6 @@ type GameType = "league" | "friendly" | "cup";
 
 // League, friendly or cup — friendlies and cups both stay out of the league
 // record (friendly: true); cup tells the two apart.
-const LOG_STEPS = [
-  { id: "score", label: "Score" },
-  { id: "awards", label: "Awards" },
-  { id: "played", label: "Who Played" },
-  { id: "check", label: "Check" },
-];
-
 function gameType(g: { friendly: boolean; cup: boolean }): GameType {
   return !g.friendly ? "league" : g.cup ? "cup" : "friendly";
 }
@@ -102,17 +99,6 @@ function GameTypeOptions() {
     </>
   );
 }
-
-// Per-game awards, each feeding the matching season tally.
-const AWARDS: {
-  field: "potmId" | "mostImprovedId";
-  action: string;
-  label: string;
-}[] = [
-  { field: "potmId", action: "set-potm", label: "Player of the Match" },
-  { field: "mostImprovedId", action: "set-most-improved", label: "Most Improved" },
-];
-
 
 /**
  * A game's badge, as on Home: a result's score in green, amber or red (won,
@@ -150,9 +136,12 @@ function formatDate(date: string) {
 export default function MatchLog() {
   const { screen, open, switchTo, close } = useScreens("/admin/stats/matches");
   const selectedId = screen.startsWith("match-") ? screen.slice(6) : "";
-  const view = screen === "results" || screen === "record" ? screen : "fixtures";
   const { TEAMS, teamName, findTeam } = useTeams();
   const [key, setKey] = useState("");
+  // Games to come are in Fixtures (app/admin/fixtures), which needs an account:
+  // a coach using the shared password can't open it, so theirs are kept here too.
+  const account = key === SESSION_KEY;
+  const view = screen === "record" ? "record" : screen === "results" || account ? "results" : "fixtures";
   const [authed, setAuthed] = useState(false);
   // working out who this is (an account, or a password given earlier) before showing the password box
   const [checking, setChecking] = useState(true);
@@ -191,13 +180,13 @@ export default function MatchLog() {
     cup: false,
   });
 
-  // per-match "add goal" pickers, keyed by match id
-  const [scorerFor, setScorerFor] = useState<Record<string, string>>({});
-  const [assistFor, setAssistFor] = useState<Record<string, string>>({});
   // fixtures still to come stay compact until you open one up to log goals
   const [expanded, setExpanded] = useState<string[]>([]);
   // which step of logging the open game is on; a game opens on the first
   const [logStepFor, setLogStepFor] = useState({ id: "", step: 0 });
+  // the game whose Postponed and Cancelled are showing, in the list of those needing a result
+  const [callingOff, setCallingOff] = useState("");
+  const [allNeeds, setAllNeeds] = useState(false);
   // the game whose Edit / Remove menu is open
   const [menuFor, setMenuFor] = useState<string | null>(null);
 
@@ -283,10 +272,52 @@ export default function MatchLog() {
     }
   }
 
+  // Changes shown before they're saved, for taps that come quickly (the score,
+  // who played): sent one at a time behind, only the newest of each kind.
+  const waiting = useRef(new Map<string, Record<string, unknown>>());
+  const saving = useRef<Promise<void> | null>(null);
+  function quick(matchId: string, body: { action: string } & Record<string, unknown>, now: Partial<Match>) {
+    setError(null);
+    haptic();
+    setMatches((prev) => prev.map((m) => (m.id === matchId ? { ...m, ...now } : m)));
+    waiting.current.set(`${matchId} ${body.action}`, { matchId, ...body });
+    saving.current ??= sendWaiting().finally(() => {
+      saving.current = null;
+    });
+  }
+  async function sendWaiting() {
+    const saved = new Map<string, Match>();
+    let squadNow: Player[] | undefined;
+    let next: [string, Record<string, unknown>] | undefined;
+    while ((next = waiting.current.entries().next().value)) {
+      waiting.current.delete(next[0]);
+      try {
+        const res = await fetch(`/api/stats/matches?key=${encodeURIComponent(key)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(next[1]),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        saved.set(data.match.id, data.match);
+        squadNow = data.players ?? squadNow;
+      } catch (err) {
+        // back to what's really saved, and say so
+        waiting.current.clear();
+        await load(key);
+        setError(err instanceof Error && err.message && !(err instanceof TypeError) ? err.message : "That didn't save. Check the score and who played, then try again.");
+        return;
+      }
+    }
+    setMatches((prev) => prev.map((m) => saved.get(m.id) ?? m));
+    if (squadNow) setPlayers(squadNow);
+  }
+
   // Returns whether it saved, so a form can stay open when it didn't.
   async function patch(matchId: string, body: Record<string, unknown>): Promise<boolean> {
     setBusyId(matchId);
     setError(null);
+    await saving.current;
     try {
       const res = await fetch(`/api/stats/matches?key=${encodeURIComponent(key)}`, {
         method: "PATCH",
@@ -371,18 +402,6 @@ export default function MatchLog() {
     });
     // Keep the form open on a failure, so nothing typed is lost.
     if (saved) setEditingId(null);
-  }
-
-  async function addGoal(match: Match) {
-    const scorerId = scorerFor[match.id] ?? "";
-    if (!scorerId) return;
-    await patch(match.id, {
-      action: "add-goal",
-      scorerId,
-      assistId: assistFor[match.id] ?? "",
-    });
-    setScorerFor((prev) => ({ ...prev, [match.id]: "" }));
-    setAssistFor((prev) => ({ ...prev, [match.id]: "" }));
   }
 
   async function removeMatch(match: Match) {
@@ -473,7 +492,7 @@ export default function MatchLog() {
   const owedToFa = (m: Match) => m.resultLogged && onFullTime(m) && !!findTeam(m.team)?.faSnippet && faSetups[m.team]?.way !== "off" && !isFaSent(m);
   // A game called off was never played.
   const isPlayed = (m: Match) =>
-    !m.calledOff && (m.goals.length > 0 || m.opponentGoals > 0 || m.date < todayStr);
+    !m.calledOff && (m.resultLogged || m.goals.length > 0 || m.opponentGoals > 0 || m.date < todayStr || needsResult(m));
   // A postponed game stays with the fixtures until it has its new date; a
   // cancelled one moves to the results once its day has gone.
   const isDone = (m: Match) => isPlayed(m) || (m.calledOff === "cancelled" && m.date < todayStr);
@@ -482,14 +501,18 @@ export default function MatchLog() {
   const upcoming = shown
     .filter((m) => !isDone(m))
     .sort((a, b) => a.date.localeCompare(b.date));
-  const results = shown
+  const done = shown
     .filter(isDone)
     .sort((a, b) => b.date.localeCompare(a.date));
+  // kicked off with no score yet: asked for at the top
+  const needs = done.filter((m) => needsResult(m));
+  const results = done.filter((m) => !needs.includes(m));
+  const nextUp = upcoming.find((m) => !m.calledOff && m.date >= todayStr);
 
   // Friendlies and cup games are logged, but kept out of the league record.
   const logged = results.filter(countsTowardsRecord);
   const record = seasonRecord(logged);
-  const awaiting = results.filter(isPlayed).length - logged.length;
+  const awaiting = needs.filter((m) => !m.friendly).length;
   // Most recent five results, oldest of those first so form reads left to right.
   const form = logged.slice(0, 5).reverse().map(outcome);
 
@@ -515,19 +538,11 @@ export default function MatchLog() {
   const logStep = logStepFor.id === selectedId ? logStepFor.step : 0;
   // a game being logged, step by step (rather than a fixture not started, or one called off)
   const inSteps = (m: Match) => !m.calledOff && (isPlayed(m) || expanded.includes(m.id));
-  // "Alfie Smith ×2, Scorer not recorded ×3"
-  const goalLine = (m: Match) => {
-    const counts = new Map<string, number>();
-    for (const g of m.goals) {
-      const who = g.scorerId ? playerName(g.scorerId) : "Scorer not recorded";
-      counts.set(who, (counts.get(who) ?? 0) + 1);
-    }
-    return [...counts].map(([who, n]) => (n > 1 ? `${who} ×${n}` : who)).join(", ");
-  };
   const setLogStep = (step: number) => {
     setLogStepFor({ id: selectedId, step });
     window.scrollTo(0, 0);
   };
+  const fixturesHref = `/admin/fixtures?team=${encodeURIComponent(team)}`;
   const visibleGames = selectedId ? shown.filter((match) => match.id === selectedId) : view === "results" ? results : upcoming;
 
   return (
@@ -536,7 +551,7 @@ export default function MatchLog() {
 
       <div className="mx-auto max-w-2xl px-4 py-4">
         {/* Team tabs */}
-        {!selectedId && screen !== "add" && <><TeamPicker className="mb-4 block" value={team} onChange={(value) => { setTeam(value); setOpponent(""); setEditingId(null); }} options={TEAMS.map((option) => ({ value: option.slug, label: option.name }))} /><ToolTabs label="Match views" tabs={[{ id: "fixtures", label: "Fixtures", count: upcoming.length }, { id: "results", label: "Results", count: results.length }, { id: "record", label: "Record" }]} value={view} onChange={switchTo} panelId="matches-panel" /></>}
+        {!selectedId && screen !== "add" && <><TeamPicker className="mb-4 block" value={team} onChange={(value) => { setTeam(value); setOpponent(""); setEditingId(null); }} options={TEAMS.map((option) => ({ value: option.slug, label: option.name }))} /><ToolTabs label="Match views" tabs={[...(account ? [] : [{ id: "fixtures", label: "Fixtures", count: upcoming.length }]), { id: "results", label: "Results", count: results.length }, { id: "record", label: "Record" }]} value={view} onChange={switchTo} panelId="matches-panel" /></>}
         {error && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-400/10 dark:text-red-200">{error}</p>}
         <div id="matches-panel" role={selectedId || screen === "add" ? undefined : "tabpanel"} aria-label={view}>
 
@@ -605,20 +620,19 @@ export default function MatchLog() {
             )}
             {record.played === 0 && (
               <p className="mt-2 text-xs text-gray-400">
-                No league results logged yet — add a game&apos;s score below and this
-                fills in.
+                No league results logged yet: this fills in as you log them.
               </p>
             )}
             {awaiting > 0 && (
               <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">
-                {awaiting} past game{awaiting === 1 ? "" : "s"} not counted yet — add
-                the score, or confirm a 0–0, below.
+                {awaiting} league game{awaiting === 1 ? "" : "s"} not counted yet: add the
+                score in Results.
               </p>
             )}
           </div>
         )}
 
-        <div hidden={view !== "fixtures" || !!selectedId}>
+        {!account && <div hidden={view !== "fixtures" || !!selectedId}>
         {/* Fixtures kept in step with FA Full-Time, for teams with a snippet */}
         <FaSync<Match> team={team} adminKey={key} onMatches={setMatches} />
 
@@ -716,7 +730,7 @@ export default function MatchLog() {
           {error && <p className="text-sm text-red-600 mt-3 dark:text-red-400">{error}</p>}
         </form>
         )}
-        </div>
+        </div>}
 
         <div hidden={view === "record" || screen === "add"}>
         {squad.length === 0 && (
@@ -728,10 +742,59 @@ export default function MatchLog() {
           </p>
         )}
 
+        {/* games moved out of here at the end of December 2026: said for the first few weeks */}
+        {account && !selectedId && todayStr < "2027-01-25" && (
+          <p className="mb-4 rounded-2xl bg-green-50 px-4 py-3 text-sm text-green-900 dark:bg-green-400/10 dark:text-green-200">
+            Upcoming games, adding a game and Sync Now have moved to{" "}
+            <Link href={fixturesHref} className="font-bold underline">Fixtures</Link>.
+          </p>
+        )}
+
+        {/* kicked off, with no score yet */}
+        {!selectedId && view === "results" && needs.length > 0 && (
+          <section className="mb-6">
+            <h2 className="mb-2.5 px-1 text-xl font-bold text-gray-900 dark:text-gray-50">Needs a Result</h2>
+            <div className="flex flex-col gap-3">
+              {(allNeeds ? needs : needs.slice(0, 3)).map((m) => (
+                <div key={m.id} className="rounded-3xl bg-white p-4 shadow-sm dark:bg-[#1c1c1e]">
+                  <div className="flex items-center gap-3">
+                    <GameBadge match={m} played={false} />
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 break-words font-bold leading-snug text-gray-900 dark:text-gray-50">vs {m.opponent || "TBC"}</p>
+                      <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
+                        {m.date === todayStr ? "Today" : formatDate(m.date)}
+                        {m.time && ` · ${m.time}`} · {m.home ? "Home" : "Away"}
+                        {gameType(m) !== "league" && ` · ${gameType(m) === "cup" ? "Cup" : "Friendly"}`}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-3.5 flex gap-2">
+                    <button type="button" onClick={() => open(`match-${m.id}`)} aria-label={`Log the result against ${m.opponent}`} className="press min-h-12 flex-1 cursor-pointer rounded-2xl bg-green-700 font-bold text-white">
+                      Log Result
+                    </button>
+                    {!anythingLogged(m) && (
+                      <button type="button" onClick={() => setCallingOff(callingOff === m.id ? "" : m.id)} aria-expanded={callingOff === m.id} className="press min-h-12 cursor-pointer rounded-2xl border border-gray-200 px-4 text-sm font-semibold text-gray-600 dark:border-white/15 dark:text-gray-300">
+                        Called Off
+                      </button>
+                    )}
+                  </div>
+                  {callingOff === m.id && callOffRow(m, "It was")}
+                </div>
+              ))}
+              {!allNeeds && needs.length > 3 && (
+                <button type="button" onClick={() => setAllNeeds(true)} className="min-h-11 cursor-pointer text-sm font-semibold text-green-700 dark:text-green-400">
+                  Show All {needs.length}
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+        {!selectedId && view === "results" && needs.length > 0 && results.length > 0 && <h2 className="mb-2.5 px-1 text-xl font-bold text-gray-900 dark:text-gray-50">Results</h2>}
+
         {visibleGames.length === 0 ? (
           selectedId ? (
             <EmptyState icon="calendar" title="This match is no longer available" />
-          ) : view === "results" ? (
+          ) : view === "results" ? needs.length > 0 ? null : (
             <EmptyState icon="trophy" title="No results yet" body="Scores show here once a game's been played and logged." />
           ) : (
             <EmptyState
@@ -848,7 +911,7 @@ export default function MatchLog() {
                   </div>
                 ) : (
                 <div className="relative flex items-center gap-3">
-                  <GameBadge match={m} played={isPlayed(m)} />
+                  {!(gameOpen(m) && inSteps(m)) && <GameBadge match={m} played={isPlayed(m)} />}
                   <button
                     type="button"
                     onClick={() => { if (!selectedId) open(`match-${m.id}`); }}
@@ -871,7 +934,7 @@ export default function MatchLog() {
                           {CALLED_OFF_LABEL[m.calledOff]}
                         </span>
                       )}
-                      {isPlayed(m) && !m.resultLogged && <span className="text-amber-700 dark:text-amber-300">No score logged</span>}
+                      {m.kind === "tournament" && <span>Tournament</span>}
                       {owedToFa(m) && m.date >= recently && <span className="text-amber-700 dark:text-amber-300">Send to Full-Time</span>}
                     </p>
                   </button>
@@ -934,350 +997,19 @@ export default function MatchLog() {
                   // a fixture still to come: Log the Game is with the buttons below
                   null
                 ) : (
-                  <>
-                {/* Logging the game a step at a time: each change saves as it's made */}
-                <StepBar steps={LOG_STEPS} step={logStep} onChange={setLogStep} className="mt-4 mb-4" />
-                {/* a past game with nothing logged may not have gone ahead */}
-                {logStep === 0 && !anythingLogged(m) && callOffRow(m, "Didn't go ahead?")}
-
-                {/* Step 1: the score and who scored */}
-                <div hidden={logStep !== 0}>
-                {/* Our score, for a result written up afterwards: the goals
-                    nobody can put a name to still count towards it. */}
-                <div className="mt-1 flex items-center gap-2">
-                  <span className="w-36 shrink-0 break-words text-xs font-medium text-gray-500 dark:text-gray-400">
-                    {teamName(m.team)} scored
-                  </span>
-                  <button
-                    onClick={() =>
-                      patch(m.id, { action: "our-goals", ourGoals: m.goals.length - 1 })
-                    }
-                    disabled={
-                      busyId === m.id ||
-                      m.goals.filter((g) => !g.scorerId).length === 0
-                    }
-                    className="h-7 w-7 cursor-pointer rounded-lg border border-gray-200 bg-white text-base font-bold leading-none text-gray-600 hover:border-green-400 hover:text-green-700 disabled:opacity-30 dark:bg-[#1c1c1e] dark:text-gray-300 dark:border-white/15"
-                    title={
-                      m.goals.filter((g) => !g.scorerId).length === 0
-                        ? "Every goal here has a scorer — remove one from the list above"
-                        : `Fewer goals for ${teamName(m.team)}`
-                    }
-                    aria-label={`Fewer goals for ${teamName(m.team)}`}
-                  >
-                    −
-                  </button>
-                  <span className="min-w-[1.25rem] text-center font-extrabold text-gray-900 tabular-nums dark:text-gray-50">
-                    {m.goals.length}
-                  </span>
-                  <button
-                    onClick={() =>
-                      patch(m.id, { action: "our-goals", ourGoals: m.goals.length + 1 })
-                    }
-                    disabled={busyId === m.id}
-                    className="h-7 w-7 cursor-pointer rounded-lg bg-green-700 text-base font-bold leading-none text-white hover:bg-green-800 disabled:opacity-40"
-                    aria-label={`More goals for ${teamName(m.team)}`}
-                    title="Adds a goal with no scorer recorded — name it above if you remember"
-                  >
-                    +
-                  </button>
-                </div>
-
-                {/* Opponent score */}
-                <div className="mt-2 flex items-center gap-2">
-                  <span className="w-36 shrink-0 break-words text-xs font-medium text-gray-500 dark:text-gray-400">
-                    {m.opponent} scored
-                  </span>
-                  <button
-                    onClick={() =>
-                      patch(m.id, {
-                        action: "opponent-goals",
-                        opponentGoals: m.opponentGoals - 1,
-                      })
-                    }
-                    disabled={m.opponentGoals === 0 || busyId === m.id}
-                    className="h-7 w-7 cursor-pointer rounded-lg border border-gray-200 bg-white text-base font-bold leading-none text-gray-600 hover:border-green-400 hover:text-green-700 disabled:opacity-30 dark:bg-[#1c1c1e] dark:text-gray-300 dark:border-white/15"
-                    aria-label={`Fewer goals for ${m.opponent}`}
-                  >
-                    −
-                  </button>
-                  <span className="min-w-[1.25rem] text-center font-extrabold text-gray-900 tabular-nums dark:text-gray-50">
-                    {m.opponentGoals}
-                  </span>
-                  <button
-                    onClick={() =>
-                      patch(m.id, {
-                        action: "opponent-goals",
-                        opponentGoals: m.opponentGoals + 1,
-                      })
-                    }
-                    disabled={busyId === m.id}
-                    className="h-7 w-7 cursor-pointer rounded-lg bg-green-700 text-base font-bold leading-none text-white hover:bg-green-800 disabled:opacity-40"
-                    aria-label={`More goals for ${m.opponent}`}
-                  >
-                    +
-                  </button>
-                  {/* A clean sheet is the team's, so it is counted here against
-                      the game rather than on anybody's card. */}
-                  {isCleanSheet(m) && (
-                    <span className="ml-auto text-xs font-semibold text-green-700 dark:text-green-400">
-                      Clean sheet
-                    </span>
-                  )}
-                </div>
-                {/* Goals */}
-                {m.goals.length > 0 && (
-                  <div className="mt-3 flex flex-col gap-1.5">
-                    {m.goals.map((g) => (
-                      <div
-                        key={g.id}
-                        className="flex items-center gap-2 rounded-xl bg-gray-50 px-3 py-2 dark:bg-white/5"
-                      >
-                        <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-green-700 dark:text-green-400" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <circle cx="12" cy="12" r="9" />
-                          <path d="m12 7 4 3-1.5 4.5h-5L8 10z" />
-                          <path d="M12 3v4M21 10l-5 0M3 10h5M9.5 14.5 7 19M14.5 14.5 17 19" />
-                        </svg>
-                        <span className="min-w-0 flex-1 truncate text-sm">
-                          {g.scorerId ? (
-                            <>
-                              <span className="font-bold text-gray-900 dark:text-gray-50">
-                                {playerName(g.scorerId)}
-                              </span>
-                              {g.assistId ? (
-                                <span className="text-gray-500 dark:text-gray-400">
-                                  {" "}
-                                  · assist {playerName(g.assistId)}
-                                </span>
-                              ) : (
-                                <span className="text-gray-400"> · no assist</span>
-                              )}
-                            </>
-                          ) : (
-                            /* Counts towards the score, credited to nobody. */
-                            <span className="text-gray-400">Scorer not recorded</span>
-                          )}
-                        </span>
-                        <button
-                          onClick={() => patch(m.id, { action: "remove-goal", goalId: g.id })}
-                          disabled={busyId === m.id}
-                          className="shrink-0 cursor-pointer text-sm leading-none text-gray-300 hover:text-red-400"
-                          title="Remove this goal"
-                          aria-label={
-                            g.scorerId
-                              ? `Remove goal by ${playerName(g.scorerId)}`
-                              : `Remove unrecorded goal against ${m.opponent}`
-                          }
-                        >
-                          ✕
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {/* Add a goal */}
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <select
-                    value={scorerFor[m.id] ?? ""}
-                    onChange={(e) =>
-                      setScorerFor((prev) => ({ ...prev, [m.id]: e.target.value }))
-                    }
-                    aria-label={`Goal scorer for ${m.opponent}`}
-                    className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-400 dark:bg-[#1c1c1e] dark:text-gray-50 dark:border-white/15"
-                  >
-                    <option value="">Scorer…</option>
-                    {squad.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={assistFor[m.id] ?? ""}
-                    onChange={(e) =>
-                      setAssistFor((prev) => ({ ...prev, [m.id]: e.target.value }))
-                    }
-                    aria-label={`Assist for ${m.opponent}`}
-                    className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-400 dark:bg-[#1c1c1e] dark:text-gray-50 dark:border-white/15"
-                  >
-                    <option value="">No assist</option>
-                    {squad
-                      .filter((p) => p.id !== (scorerFor[m.id] ?? ""))
-                      .map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                  </select>
-                  <button
-                    onClick={() => addGoal(m)}
-                    disabled={!scorerFor[m.id] || busyId === m.id}
-                    className="shrink-0 cursor-pointer rounded-lg bg-green-700 px-3 py-1.5 text-sm font-bold text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    Add Goal
-                  </button>
-                </div>
-                {/* A played game with nothing recorded needs confirming before
-                    it counts towards the record — it may just be a 0–0. */}
-                {isPlayed(m) && !m.resultLogged && (
-                  <button
-                    onClick={() => patch(m.id, { action: "confirm-result" })}
-                    disabled={busyId === m.id}
-                    className="mt-3 w-full cursor-pointer rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-40 dark:bg-amber-400/10 dark:text-amber-300 dark:hover:bg-amber-400/20 dark:border-amber-400/40"
-                  >
-                    Confirm 0–0 (counts it in the record)
-                  </button>
-                )}
-                </div>
-
-                {/* Step 2: the game's awards */}
-                <div hidden={logStep !== 1}>
-                {/* Per-game awards */}
-                <div className="mt-1 flex flex-col gap-3">
-                  {AWARDS.map((a) => (
-                    <div key={a.field} className="flex items-center gap-2">
-                      <span className="w-28 shrink-0 text-sm font-semibold text-gray-700 dark:text-gray-200">
-                        {a.label}
-                      </span>
-                      <select
-                        value={m[a.field] ?? ""}
-                        onChange={(e) =>
-                          patch(m.id, { action: a.action, playerId: e.target.value })
-                        }
-                        disabled={busyId === m.id}
-                        aria-label={`${a.label} for ${m.opponent}`}
-                        className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-400 dark:bg-[#1c1c1e] dark:text-gray-50 dark:border-white/15"
-                      >
-                        <option value="">— Not Awarded —</option>
-                        {squad.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  ))}
-                </div>
-                </div>
-
-                {/* Step 3: who played */}
-                <div hidden={logStep !== 2}>
-                {/* Who played */}
-                <div className="mt-1">
-                  <div className="mb-2 flex items-center justify-between gap-3">
-                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
-                      Who Played ({(m.appearanceIds ?? []).length})
-                    </span>
-                    <span className="flex items-center gap-3">
-                      <button
-                        onClick={() =>
-                          patch(m.id, {
-                            action: "set-appearances",
-                            playerIds: squad.map((p) => p.id),
-                          })
-                        }
-                        disabled={busyId === m.id || squad.length === 0}
-                        className="cursor-pointer text-xs font-semibold text-green-700 hover:text-green-800 disabled:opacity-40 dark:text-green-400"
-                      >
-                        All
-                      </button>
-                      <button
-                        onClick={() =>
-                          patch(m.id, { action: "set-appearances", playerIds: [] })
-                        }
-                        disabled={busyId === m.id || (m.appearanceIds ?? []).length === 0}
-                        className="cursor-pointer text-xs font-semibold text-gray-500 hover:text-gray-700 disabled:opacity-40 dark:text-gray-400"
-                      >
-                        None
-                      </button>
-                    </span>
-                  </div>
-                  {squad.length === 0 ? (
-                    <p className="text-xs text-gray-400">No players in this team yet.</p>
-                  ) : (
-                    <div className="flex flex-wrap gap-1.5">
-                      {squad.map((p) => {
-                        const played = (m.appearanceIds ?? []).includes(p.id);
-                        return (
-                          <button
-                            key={p.id}
-                            onClick={() =>
-                              patch(m.id, {
-                                action: "set-appearances",
-                                playerIds: played
-                                  ? (m.appearanceIds ?? []).filter((id) => id !== p.id)
-                                  : [...(m.appearanceIds ?? []), p.id],
-                              })
-                            }
-                            disabled={busyId === m.id}
-                            aria-pressed={played}
-                            aria-label={`${played ? "Remove" : "Add"} appearance for ${p.name}`}
-                            className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold disabled:opacity-40 ${
-                              played
-                                ? "border-green-600 bg-green-600 text-white"
-                                : "border-gray-200 bg-white text-gray-600 hover:border-green-400 hover:text-green-700 dark:bg-[#1c1c1e] dark:text-gray-300 dark:border-white/15"
-                            }`}
-                          >
-                            {p.name}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                </div>
-                </div>
-
-                {/* Step 4: check it all */}
-                {logStep === 3 && (
-                  <div className="flex flex-col gap-2 text-sm">
-                    <div className="rounded-2xl bg-gray-50 px-4 py-3 text-center dark:bg-white/5">
-                      <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">Final score</p>
-                      <p className="text-2xl font-extrabold text-gray-900 tabular-nums dark:text-gray-50">
-                        {m.goals.length} – {m.opponentGoals}
-                      </p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
-                        {teamName(m.team)} v {m.opponent}
-                        {isCleanSheet(m) && " · Clean sheet"}
-                      </p>
-                      {isPlayed(m) && !m.resultLogged && (
-                        <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
-                          No score logged yet — go back to Score to add one or confirm a 0–0.
-                        </p>
-                      )}
-                    </div>
-                    {[
-                      {
-                        label: "Goals",
-                        value: m.goals.length
-                          ? goalLine(m)
-                          : "None",
-                        step: 0,
-                      },
-                      ...AWARDS.map((a) => ({
-                        label: a.label,
-                        value: m[a.field] ? playerName(m[a.field]) : "Not awarded",
-                        step: 1,
-                      })),
-                      {
-                        label: "Who Played",
-                        value: (m.appearanceIds ?? []).length
-                          ? `${(m.appearanceIds ?? []).length} player${(m.appearanceIds ?? []).length === 1 ? "" : "s"}`
-                          : "Nobody ticked",
-                        step: 2,
-                      },
-                    ].map((row) => (
-                      <button
-                        key={row.label}
-                        type="button"
-                        onClick={() => setLogStep(row.step)}
-                        className="flex cursor-pointer items-baseline gap-3 rounded-xl px-1 py-1.5 text-left hover:bg-gray-50 dark:hover:bg-white/5"
-                      >
-                        <span className="w-28 shrink-0 text-xs font-semibold text-gray-500 dark:text-gray-400">{row.label}</span>
-                        <span className="min-w-0 flex-1 font-semibold text-gray-900 dark:text-gray-50">{row.value}</span>
-                        <span className="shrink-0 text-xs font-semibold text-green-700 dark:text-green-400">Change</span>
-                      </button>
-                    ))}
-                    {m.resultLogged && onFullTime(m) && (
+                  <LogGame
+                    match={m}
+                    teamName={teamName(m.team)}
+                    squad={squad}
+                    playerName={playerName}
+                    busy={busyId === m.id}
+                    step={logStep}
+                    onStep={setLogStep}
+                    onDone={() => { setEditingId(null); close(); }}
+                    patch={(body) => patch(m.id, body)}
+                    quick={(body, now) => quick(m.id, body, now)}
+                    callOff={!anythingLogged(m) && callOffRow(m, "Didn't go ahead?")}
+                    sendResult={m.resultLogged && onFullTime(m) && (
                       <FaResult
                         match={m}
                         setup={faSetups[m.team]}
@@ -1288,17 +1020,7 @@ export default function MatchLog() {
                         onSent={(score) => patch(m.id, { action: "fa-sent", score })}
                       />
                     )}
-                  </div>
-                )}
-
-                <StepButtons
-                  step={logStep}
-                  count={LOG_STEPS.length}
-                  nextLabel={`Next: ${LOG_STEPS[logStep + 1]?.label}`}
-                  onChange={setLogStep}
-                  finish={{ label: "Done", onClick: () => { setEditingId(null); close(); } }}
-                />
-                  </>
+                  />
                 )}
                 {/* change or remove the game: inside it, not crowding the card */}
                 {!m.calledOff && !isPlayed(m) && !expanded.includes(m.id) && !anythingLogged(m) && callOffRow(m)}
@@ -1350,6 +1072,13 @@ export default function MatchLog() {
           </div>
         )}
         </div>
+
+        {account && !selectedId && view === "results" && (
+          <p className="mt-5 text-center text-sm text-gray-500 dark:text-gray-400">
+            {nextUp && <>Next: vs {nextUp.opponent || "TBC"}, {dayWords(nextUp.date, { weekday: "short", day: "numeric", month: "short" })}. </>}
+            <Link href={fixturesHref} className="font-bold text-green-700 dark:text-green-400">Open Fixtures</Link>
+          </p>
+        )}
 
         {/* Who sets up whom */}
         {view === "record" && topPairs.length > 0 && (

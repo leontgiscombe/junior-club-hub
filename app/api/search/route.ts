@@ -16,6 +16,7 @@ import { bandName } from "@/lib/trainingPlanTypes";
 import { listKitRequests } from "@/lib/kitRequests";
 import { KIT_ITEMS } from "@/lib/kitItems";
 import { score } from "@/lib/searchIndex";
+import { needsResult } from "@/lib/fixtureFormat";
 
 export const runtime = "nodejs";
 
@@ -49,7 +50,7 @@ export async function GET(request: Request) {
       kind: "Matches",
       title: `${many ? `${teamName(m.team)} ` : ""}vs ${m.opponent || "TBC"}`,
       sub: [day(m.date), m.home ? "Home" : "Away", result].filter(Boolean).join(" · "),
-      ...(link ? { href: "/admin/stats/matches" } : club.publicResults && m.resultLogged ? { href: `/results?team=${m.team}` } : {}),
+      ...(link ? { href: m.resultLogged || needsResult(m) ? `/admin/stats/matches#match-${m.id}` : `/admin/fixtures/${m.id}` } : club.publicResults && m.resultLogged ? { href: `/results?team=${m.team}` } : {}),
       score: score(q, m.opponent, `${teamName(m.team)} ${m.date} ${m.home ? "home" : "away"}`),
     };
   };

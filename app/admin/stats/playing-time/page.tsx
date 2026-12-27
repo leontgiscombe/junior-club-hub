@@ -5,11 +5,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { TopBar } from "../../../components/SettingsUI";
+import ShareBar from "../../../components/ShareBar";
+import { Avatar } from "../../../fixtures/GameParts";
 import { fixturesViewer } from "../../../fixtures/viewer";
 import { listMatches } from "@/lib/matchStorage";
 import { listPlayers } from "@/lib/statsStorage";
 import { listPlayTimes } from "@/lib/playingTimeStorage";
-import { gameMs, mins, seasonRows, type PlayTime } from "@/lib/playingTime";
+import { gameMs, mins, playerMs, seasonRows, type PlayTime, type SeasonRow } from "@/lib/playingTime";
 import { dayWords, gameTitle } from "@/lib/fixtureFormat";
 import { getClub } from "@/lib/settings";
 
@@ -52,7 +54,13 @@ export default async function PlayingTimePage({ searchParams }: { searchParams: 
   const names = new Map(players.map((p) => [p.id, p.name]));
   const inSquad = new Set(players.filter((p) => p.team === team.slug).map((p) => p.id));
   const rows = seasonRows(timed.map((m) => times[m.id]), now).sort((a, b) => b.pct - a.pct || b.ms - a.ms);
-  const under = rows.filter((r) => r.pct < 50).length;
+  // least first in both, so whoever's owed a longer run is at the top
+  const groups = [
+    { title: "Under half", rows: rows.filter((r) => r.pct < 50).reverse() },
+    { title: "Half or more", rows: rows.filter((r) => r.pct >= 50).reverse() },
+  ].filter((g) => g.rows.length);
+  const fair = rows.filter((r) => r.pct >= 50).length;
+  const nameOf = (id: string) => names.get(id) ?? "A player who's left";
   // the two still in the squad furthest behind, to start next time
   const behind = rows.filter((r) => inSquad.has(r.id) && r.pct < 100).sort((a, b) => a.pct - b.pct).slice(0, 2);
   const href = (t: string, r: Range) => `/admin/stats/playing-time?team=${encodeURIComponent(t)}${r === "season" ? "" : `&range=${r}`}`;
@@ -100,60 +108,57 @@ export default async function PlayingTimePage({ searchParams }: { searchParams: 
           </div>
         ) : (
           <>
-            <section className={`${card} grid grid-cols-3 gap-2 px-4 py-4`}>
-              <div className="flex flex-col">
-                <b className="text-2xl">{timed.length}</b>
-                <span className={`text-xs ${sub}`}>game{timed.length === 1 ? "" : "s"} timed</span>
-              </div>
-              <div className="flex flex-col">
-                <b className="text-2xl">{rows.length}</b>
-                <span className={`text-xs ${sub}`}>players</span>
-              </div>
-              <div className="flex flex-col">
-                <b className={`text-2xl ${under ? "text-amber-700 dark:text-amber-400" : ""}`}>{under}</b>
-                <span className={`text-xs ${sub}`}>under half</span>
-              </div>
-            </section>
-
-            <h2 className={heading}>Share of the minutes they could have played</h2>
-            <section className={`${card} divide-y divide-gray-100 overflow-hidden dark:divide-white/10`}>
-              {rows.map((r) => {
-                const low = r.pct < 50;
-                return (
-                  <div key={r.id} className="flex flex-col gap-1.5 px-4 py-3">
-                    <div className="flex items-baseline gap-2">
-                      <span className="min-w-0 flex-1 truncate font-semibold">{names.get(r.id) ?? "A player who's left"}</span>
-                      <span className={`text-[13px] ${sub}`}>
-                        {mins(r.ms)}′ of {mins(r.possibleMs)}′ · {r.games} game{r.games === 1 ? "" : "s"}
-                      </span>
-                      <span className={`w-11 text-right font-bold tabular-nums ${low ? "text-amber-700 dark:text-amber-400" : ""}`}>{r.pct}%</span>
-                    </div>
-                    <div className="h-2 overflow-hidden rounded bg-gray-100 dark:bg-white/10">
-                      <div className={`h-full rounded ${low ? "bg-amber-500" : "bg-green-600"}`} style={{ width: `${Math.min(r.pct, 100)}%` }} />
-                    </div>
-                  </div>
-                );
-              })}
-            </section>
-            <p className={`px-1 text-sm ${sub}`}>
-              Only the games each child was picked for count, so a child who was away isn&apos;t marked down. Under half is shown in amber.
-            </p>
-
+            {/* what to do about it comes first */}
             {behind.length > 0 && (
-              <>
-                <h2 className={heading}>Next game</h2>
-                <section className={`${card} px-4 py-3.5 text-[15px]`}>
-                  Think about starting {behind.map((r, i) => (
-                    <span key={r.id}>
-                      {i > 0 ? " and " : ""}
-                      <b>{names.get(r.id) ?? "a player who's left"}</b>
-                    </span>
+              <section className={`${card} p-4`}>
+                <h2 className="text-[17px] font-bold">Who to start next game</h2>
+                <p className={`text-sm ${sub}`}>
+                  {behind.length === 1 ? "They've" : "These two have"} had the least of the game{range === "season" ? " this season" : ""}.
+                </p>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  {behind.map((r) => (
+                    <div key={r.id} className="flex min-w-0 items-center gap-2.5 rounded-2xl bg-gray-50 px-3 py-2.5 dark:bg-white/5">
+                      <Avatar name={nameOf(r.id)} />
+                      <span className="min-w-0">
+                        <span className="line-clamp-2 break-words font-bold leading-tight">{nameOf(r.id)}</span>
+                        <span className={`block text-sm ${sub}`}>{r.pct}% so far</span>
+                      </span>
+                    </div>
                   ))}
-                  : they&apos;ve had the least of the game
-                  {range === "season" ? " this season." : "."}
-                </section>
-              </>
+                </div>
+              </section>
             )}
+
+            <section className={`${card} p-4`}>
+              <p className="text-3xl font-extrabold">
+                {fair} of {rows.length}
+              </p>
+              <p className={`text-sm ${sub}`}>
+                {rows.length === 1 ? "player has" : "players have"} had at least half the minutes they could, over {timed.length} timed game{timed.length === 1 ? "" : "s"}
+              </p>
+            </section>
+
+            {groups.map((g) => (
+              <section key={g.title} className="flex flex-col gap-2">
+                <h2 className="px-1 text-xl font-bold">
+                  {g.title} <span className={`text-base font-semibold ${sub}`}>{g.rows.length}</span>
+                </h2>
+                <div className={`${card} divide-y divide-gray-100 overflow-hidden dark:divide-white/10`}>
+                  {g.rows.map((r) => (
+                    <PlayerShare key={r.id} row={r} name={nameOf(r.id)}>
+                      {timed.flatMap((m) => {
+                        const pt = times[m.id];
+                        const p = pt.players.find((x) => x.id === r.id);
+                        return p ? [{ id: m.id, title: gameTitle(m), day: dayWords(m.date, { day: "numeric", month: "short" }), played: mins(playerMs(pt, p, now)), of: mins(gameMs(pt, now)) }] : [];
+                      })}
+                    </PlayerShare>
+                  ))}
+                </div>
+              </section>
+            ))}
+            <p className={`px-1 text-sm ${sub}`}>
+              Tap a player to see each game. The gap in each bar marks half. Only the games a child was picked for count, so one who was away isn&apos;t marked down.
+            </p>
 
             <h2 className={heading}>Games timed</h2>
             <section className={`${card} divide-y divide-gray-100 overflow-hidden dark:divide-white/10`}>
@@ -179,5 +184,41 @@ export default async function PlayingTimePage({ searchParams }: { searchParams: 
         )}
       </div>
     </main>
+  );
+}
+
+/** A child's share of the minutes, which opens to their minutes in each game. */
+function PlayerShare({ row: r, name, children: games }: { row: SeasonRow; name: string; children: { id: string; title: string; day: string; played: number; of: number }[] }) {
+  return (
+    <details className="group">
+      <summary className="press flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+        <Avatar name={name} />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline gap-2">
+            <span className="min-w-0 flex-1 truncate font-semibold">{name}</span>
+            <span className="text-lg font-extrabold tabular-nums">{r.pct}%</span>
+          </span>
+          <ShareBar pct={r.pct} className="my-1.5" />
+          <span className={`block text-[13px] ${sub}`}>
+            {mins(r.ms)} of {mins(r.possibleMs)} mins · {r.games} game{r.games === 1 ? "" : "s"}
+          </span>
+        </span>
+        <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-gray-300 transition-transform group-open:rotate-90 dark:text-gray-600" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m9 6 6 6-6 6" />
+        </svg>
+      </summary>
+      <ul className="flex flex-col gap-1 bg-gray-50 py-2.5 pl-16 pr-4 text-sm dark:bg-white/5">
+        {games.map((g) => (
+          <li key={g.id} className="flex items-baseline gap-3">
+            <span className="min-w-0 flex-1 truncate">
+              {g.title} <span className={sub}>· {g.day}</span>
+            </span>
+            <span className="shrink-0 font-semibold tabular-nums">
+              {g.played} of {g.of}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

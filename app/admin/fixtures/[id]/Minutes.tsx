@@ -10,6 +10,7 @@
 // once, the newest change wins.
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import ShareBar from "../../../components/ShareBar";
 import { ask, askText, toast } from "@/lib/dialog";
 import { haptic } from "@/lib/haptics";
 import {
@@ -323,6 +324,8 @@ export default function Minutes({
   const notPicked = squad.filter((p) => !pt.players.some((x) => x.id === p.id));
   const sel = pt.players.find((p) => p.id === picked) ?? null;
   const running = pt.runningSince != null;
+  // of the game so far; no bar until there's been a minute of it
+  const share = (p: PlayTime["players"][number]) => (game >= MINUTE ? Math.round((playerMs(pt, p, now) / game) * 100) : null);
 
   // ---- full time ----
   if (pt.ended) {
@@ -340,18 +343,18 @@ export default function Minutes({
             const m = mins(playerMs(pt, p, now));
             const pct = game ? Math.round((playerMs(pt, p, now) / game) * 100) : 0;
             return (
-              <div key={p.id} className="flex flex-col gap-1.5 px-4 py-3">
+              <div key={p.id} className="px-4 py-3">
                 <div className="flex items-baseline gap-2">
                   <span className="min-w-0 flex-1 truncate font-semibold">{nameOf(p.id)}</span>
-                  <span className="font-bold tabular-nums">{m}′</span>
+                  <span className={`text-[13px] tabular-nums ${sub}`}>{pct}%</span>
+                  <span className="w-[4.75rem] shrink-0 whitespace-nowrap text-right text-lg font-extrabold tabular-nums">{m} min{m === 1 ? "" : "s"}</span>
                 </div>
-                <div className="h-2 overflow-hidden rounded bg-gray-100 dark:bg-white/10">
-                  <div className={`h-full rounded ${pct < 50 ? "bg-amber-500" : "bg-green-600"}`} style={{ width: `${Math.min(pct, 100)}%` }} />
-                </div>
+                <ShareBar pct={pct} className="mt-1.5" />
               </div>
             );
           })}
         </div>
+        <p className={`px-1 text-sm ${sub}`}>The gap in each bar marks half the game.</p>
         <div className="flex gap-2">
           <button type="button" onClick={() => openEditor(pt, pt.players.map((p) => p.id))} className={`${bigButton} bg-gray-200 text-gray-900 dark:bg-white/10 dark:text-gray-50`}>
             Change Minutes
@@ -441,7 +444,7 @@ export default function Minutes({
       <h2 className={heading}>On the pitch ({pitch.length})</h2>
       <div className={`${card} divide-y divide-gray-100 overflow-hidden dark:divide-white/10`}>
         {pitch.map((p) => (
-          <PlayerRow key={p.id} name={nameOf(p.id)} badge={p.pos || "ON"} on minutes={mins(playerMs(pt, p, now))} selected={picked === p.id} onTap={() => tap(p.id)} />
+          <PlayerRow key={p.id} name={nameOf(p.id)} badge={p.pos || "ON"} on minutes={mins(playerMs(pt, p, now))} pct={share(p)} selected={picked === p.id} onTap={() => tap(p.id)} />
         ))}
         {pitch.length === 0 && <p className={`px-4 py-6 text-center text-sm ${sub}`}>Nobody on yet — tap a sub, then Put On.</p>}
       </div>
@@ -451,7 +454,7 @@ export default function Minutes({
         {bench.map((p) => {
           const off = mins(game - p.since);
           const note = p.ms === 0 ? "Not on yet" : off === 0 ? "Just came off" : `Came off ${off} min${off === 1 ? "" : "s"} ago`;
-          return <PlayerRow key={p.id} name={nameOf(p.id)} note={note} badge="SUB" minutes={mins(playerMs(pt, p, now))} selected={picked === p.id} onTap={() => tap(p.id)} />;
+          return <PlayerRow key={p.id} name={nameOf(p.id)} note={note} badge="SUB" minutes={mins(playerMs(pt, p, now))} pct={share(p)} selected={picked === p.id} onTap={() => tap(p.id)} />;
         })}
         {bench.length === 0 && <p className={`px-4 py-6 text-center text-sm ${sub}`}>No subs.</p>}
       </div>
@@ -520,6 +523,7 @@ function PlayerRow({
   badge,
   on = false,
   minutes,
+  pct,
   selected,
   onTap,
 }: {
@@ -528,6 +532,8 @@ function PlayerRow({
   badge: string;
   on?: boolean;
   minutes: number;
+  /** their share of the game so far; null before it's begun */
+  pct: number | null;
   selected: boolean;
   onTap: () => void;
 }) {
@@ -549,7 +555,8 @@ function PlayerRow({
         <span className="block truncate text-base font-semibold">{name}</span>
         {note && <span className="block text-[13px] text-gray-500 dark:text-gray-400">{note}</span>}
       </span>
-      <span className="text-base font-bold tabular-nums">{minutes}′</span>
+      {pct !== null && <ShareBar pct={pct} className="w-16 shrink-0" />}
+      <span className="w-9 text-right text-base font-bold tabular-nums">{minutes}′</span>
     </button>
   );
 }

@@ -390,23 +390,23 @@ export default function HelpManual() {
 
         <Section id="match-log" title="Match Log">
           <p>
-            The match log is where each game goes in: the fixture, the score, who scored and
-            assisted, who played and the two match awards. Everything else reads from it, so start
-            here.
+            Games to come are in <B>Fixtures</B>. Once one&apos;s been played, its result goes in the Match Log: the
+            score, who scored and assisted, who played and the two match awards. The stats, awards and league record all
+            come from it.
           </p>
           <H3>Fixtures Arrive by Themselves</H3>
           <p>
             Each team&apos;s fixtures come from FA Full-Time. When a coach who&apos;s signed in opens the app, on any
-            page, the hub checks Full-Time for their team in the background (every few hours at most; hourly in the
-            Match Log), adds new games and corrects moved ones. If nobody has for five days, the team&apos;s coaches get
-            one alert to do it. Tap <B>Sync Now</B> to check straight away. The sync never touches
+            page, the hub checks Full-Time for their team in the background (every few hours at most; hourly in
+            Fixtures), adds new games and corrects moved ones. If nobody has for five days, the team&apos;s coaches get
+            one alert to do it. Tap <B>Sync Now</B> in Fixtures to check straight away. The sync never touches
             goals, awards, who played or filming, and never deletes a game. Full-Time doesn&apos;t
             publish scores for the youngest age groups, so you enter those yourself.
           </p>
           <H3>Adding a Game by Hand</H3>
           <p>
             <B>Changed league or division?</B> Each Full-Time code is for one division, so the team needs a new one:
-            put it in Settings → Teams, then tap <B>Sync Now</B> in the Match Log. The old code still answers, but
+            put it in Settings → Teams, then tap <B>Sync Now</B> in Fixtures. The old code still answers, but
             never with a new game.
           </p>
           <p>
@@ -415,22 +415,28 @@ export default function HelpManual() {
           </p>
           <p>For friendlies, tournaments, or anything not on Full-Time:</p>
           <Steps>
-            <li>Open <B>Fixtures</B> and tap <B>Add a Game</B>.</li>
-            <li>Pick the opponent from the list, or <B>Other Team…</B> and type a name.</li>
-            <li>Set the date and kick-off, and choose <B>🏠 Home</B> or <B>🚌 Away</B>.</li>
-            <li>Choose <B>🏆 League Game</B>, <B>🥇 Cup Game</B> or <B>🤝 Friendly</B>.</li>
-            <li>Tap <B>Add Game</B>.</li>
+            <li>Open <B>Fixtures</B> and tap <B>New Game</B>.</li>
+            <li>Pick what sort of game it is, the opponent, the date and the kick-off, a step at a time.</li>
+            <li>Save it, or send it to the team&apos;s families straight away.</li>
           </Steps>
+          <p>
+            Using the shared coach password rather than your own account? Fixtures needs an account, so your games to
+            come, <B>Add a Game</B> and <B>Sync Now</B> are in the Match Log&apos;s <B>Fixtures</B> tab.
+          </p>
           <p>
             Cup and friendly games stay out of the league table, but still count towards
             players&apos; season totals and clean sheets.
           </p>
           <H3>Logging a Game After It&apos;s Played</H3>
-          <p>Open <B>Results</B> and tap the game. It goes a step at a time. The league table is under <B>Record</B>.</p>
+          <p>
+            Once a game has kicked off, tap <B>Log Result</B> beside it in Fixtures, or under <B>Needs a Result</B> in the
+            Match Log. It goes a step at a time. If it didn&apos;t go ahead, tap <B>Called Off</B>. The league table is
+            under <B>Record</B>.
+          </p>
           <Steps>
-            <li><B>Step 1 – Score:</B> use the two <B>scored</B> steppers for the score. Then name each scorer and, if there was one, the assist, and tap <B>Add Goal</B>; ✕ removes a goal. Goals nobody can name show as <em>Scorer not recorded</em>. For a 0–0, tap <B>Confirm 0–0</B> so it counts.</li>
-            <li><B>Step 2 – Awards:</B> pick the <B>Player of the Match</B> and <B>Most Improved</B>.</li>
-            <li><B>Step 3 – Who Played:</B> tap each player who took part. Each is one appearance.</li>
+            <li><B>Step 1 – Score:</B> tap <B>+</B> under each side. Each of your goals then asks <B>Who scored?</B>: tap it, pick the scorer, then who set it up. Leave any nobody can name; they still count. To change or remove a goal, tap it again. For a 0–0, tap <B>It Finished 0–0</B> so it counts.</li>
+            <li><B>Step 2 – Awards:</B> tap <B>Player of the Match</B> and <B>Most Improved</B> to choose a player.</li>
+            <li><B>Step 3 – Who Played:</B> tap each player who took part, or <B>Tick Everyone</B> and take off who didn&apos;t. Each is one appearance.</li>
             <li><B>Step 4 – Check:</B> look over the score, goals, awards and appearances. Tap any line to change it, then <B>Done</B>.</li>
           </Steps>
           <p>
@@ -622,7 +628,7 @@ export default function HelpManual() {
           <p>Camera Register has <B>Upcoming</B>, <B>To Upload</B> and <B>Uploaded</B> views. Kit Responses has <B>Sizes</B>, <B>Requests</B> and <B>Waiting</B> views.</p>
           <H3>Camera Register</H3>
           <Steps>
-            <li>Open <B>Camera Register</B>; it lists your home games from the match log.</li>
+            <li>Open <B>Camera Register</B>; it lists your home games from Fixtures.</li>
             <li>Pick who has the camera for each game.</li>
             <li>Once the video is uploaded, tick <B>Uploaded to Cloud</B>.</li>
           </Steps>
@@ -799,7 +805,7 @@ export default function HelpManual() {
             items={[
               "Add your squad in the Stats tracker",
               "Mark any goalkeepers",
-              "Open the Match log so your fixtures sync",
+              "Open the app so your fixtures sync",
               "Set each team's training days and times in Settings → Teams",
               "Set up your Training plan and pick the session week 1 is on",
               "Share the Kit Sizes link with parents",
@@ -833,7 +839,7 @@ export default function HelpManual() {
               ["A page opens on the wrong team", "Tap your team's tab once; your phone remembers it."],
               ["A player isn't in the lists", "Approve their parent's request in Members, or add them in the Stats tracker (Edit)."],
               ["A player's total looks wrong", "Correct the game or session it came from; the total follows."],
-              ["A fixture is missing or has moved", "Tap Sync now in the match log, or add it by hand."],
+              ["A fixture is missing or has moved", "Tap Sync Now in Fixtures, or add it by hand with New Game."],
               ["A game shows “no score logged”", "Enter the score, or tap ✓ Confirm 0–0."],
               ["A month is missing from Player of the month", "It only lists months with awards; log them first."],
               ["The poster photo or words have gone", "They're kept on the phone you made them on."],

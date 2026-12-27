@@ -5,6 +5,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useTeams } from "./ClubProvider";
 import type { TeamSlug } from "@/lib/teams";
 import { CAMERA_HOLDERS } from "@/lib/cameraHolders";
+import { SESSION_KEY } from "@/lib/access";
 import { accountKey, keyQuery, rememberCoachKey } from "./coachKey";
 import { ToolSkeleton } from "./Skeleton";
 import { ToolTabs, TopBar, useScreens, GateScreen } from "./SettingsUI";
@@ -227,8 +228,8 @@ export default function CameraRegister() {
           <EmptyState
             icon="camera"
             title={view === "pending" ? "No uploads waiting" : view === "uploaded" ? "No uploaded footage yet" : "No upcoming home games"}
-            body={view === "upcoming" ? "Home games from the Match Log show here, to pick who's filming." : undefined}
-            action={view === "upcoming" ? <Link href={`/admin/stats/matches${keyQuery(key)}`} className={emptyAction}>Open the Match Log</Link> : undefined}
+            body={view === "upcoming" ? "Home games show here, to pick who's filming." : undefined}
+            action={view === "upcoming" ? key === SESSION_KEY ? <Link href="/admin/fixtures" className={emptyAction}>Open Fixtures</Link> : <Link href={`/admin/stats/matches${keyQuery(key)}`} className={emptyAction}>Open the Match Log</Link> : undefined}
           />
         ) : (
           <div className="flex flex-col gap-3">

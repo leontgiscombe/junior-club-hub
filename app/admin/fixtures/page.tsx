@@ -7,7 +7,7 @@ import { listMatches, type Match } from "@/lib/matchStorage";
 import { outcome } from "@/lib/record";
 import { getClub } from "@/lib/settings";
 import { invitedOf, readRepliesFor, squadOf, tally } from "@/lib/fixtures";
-import { dayWords, gameTitle, kindLabel, shortDay, ukToday } from "@/lib/fixtureFormat";
+import { dayWords, gameTitle, kindLabel, needsResult, shortDay, ukNow, ukToday } from "@/lib/fixtureFormat";
 import type { Player } from "@/lib/statsStorage";
 import { coachViewer } from "./load";
 import FaSyncTeams from "./FaSyncTeams";
@@ -32,11 +32,13 @@ export default async function CoachFixtures({ searchParams }: { searchParams: Pr
   const shown = team ? [team] : v.visible;
   const teamName = (slug: string) => v.teams.find((t) => t.slug === slug)?.name ?? "";
   const today = ukToday();
+  const now = ukNow();
 
   const all = (await listMatches().catch(() => [] as Match[])).filter((m) => shown.includes(m.team));
   const games =
     view === "upcoming"
-      ? all.filter((m) => !m.resultLogged && m.date >= today).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
+      ? // a postponed game waits here for its new date, however long ago it was
+        all.filter((m) => !m.resultLogged && (m.date >= today || m.calledOff === "postponed")).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
       : all.filter((m) => (m.resultLogged || m.date < today) && !m.calledOff).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40);
   const replies = view === "upcoming" ? await readRepliesFor(games.map((m) => m.id)).catch(() => ({})) : {};
   const squads = new Map<string, Player[]>();
@@ -97,8 +99,11 @@ export default async function CoachFixtures({ searchParams }: { searchParams: Pr
               const invited = invitedOf(squads.get(m.team) ?? [], m);
               const r = (replies as Record<string, Parameters<typeof tally>[1]>)[m.id];
               const t = r ? tally(invited, r) : null;
+              // kicked off with no score: its result is asked for beside it
+              const toLog = needsResult(m, now);
               return (
-                <Link key={m.id} href={`/admin/fixtures/${m.id}`} className="press flex items-center gap-3.5 px-4 py-3.5">
+                <div key={m.id} className="flex items-center">
+                <Link href={`/admin/fixtures/${m.id}`} className="press flex min-w-0 flex-1 items-center gap-3.5 px-4 py-3.5">
                   {m.resultLogged && !m.calledOff ? (
                     <span className={`grid h-12 min-w-14 shrink-0 place-items-center rounded-xl px-2 text-lg font-extrabold text-white ${RESULT[outcome(m)]}`}>
                       {m.goals.length}–{m.opponentGoals}
@@ -122,21 +127,21 @@ export default async function CoachFixtures({ searchParams }: { searchParams: Pr
                         No longer on FA Full-Time — check it
                       </span>
                     )}
-                    {m.faId && !m.faGone && view === "upcoming" && !m.sentAt && !m.calledOff && (
+                    {m.faId && !m.faGone && view === "upcoming" && !m.sentAt && !m.calledOff && !toLog && (
                       <span className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-sky-700 dark:text-sky-400">
                         <span className="rounded bg-sky-100 px-1 py-px text-[10px] font-extrabold dark:bg-sky-400/15">FA</span>
                         {m.dateTbc ? "Date to be confirmed by FA" : m.venue && m.meetTime ? "Ready to send" : `Add ${[!m.venue && "the ground", !m.meetTime && "the meet time"].filter(Boolean).join(" and ")}`}
                       </span>
                     )}
-                    <span className={`block truncate text-sm ${sub}`}>
+                    <span className={`block text-sm ${toLog ? "" : "truncate"} ${sub}`}>
                       {m.calledOff ? (
-                        <span className="font-bold text-red-600 dark:text-red-400">{m.calledOff === "postponed" ? "Postponed" : "Cancelled"}</span>
+                        <span className="font-bold text-red-600 dark:text-red-400">{m.calledOff === "postponed" ? "Postponed · needs a new date" : "Cancelled"}</span>
                       ) : (
                         `${m.dateTbc && view === "upcoming" ? "Date TBC · " : ""}${view === "upcoming" ? shortDay(m.date, today) : dayWords(m.date, { weekday: "short", day: "numeric", month: "short" })}${m.time ? ` · ${m.time}` : ""} · ${kindLabel(m).replace(" · League", "")}`
                       )}
                     </span>
                   </span>
-                  {view === "upcoming" && !m.calledOff && (
+                  {view === "upcoming" && !m.calledOff && !toLog && (
                     !m.sentAt ? (
                       <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">Not sent</span>
                     ) : t ? (
@@ -147,11 +152,19 @@ export default async function CoachFixtures({ searchParams }: { searchParams: Pr
                     ) : null
                   )}
                 </Link>
+                {toLog && (
+                  <Link href={`/admin/stats/matches#match-${m.id}`} aria-label={`Log the result: ${gameTitle(m)}`} className="press -ml-2 mr-4 grid min-h-11 shrink-0 place-items-center rounded-full bg-green-700 px-3 text-[13px] font-bold text-white">
+                    Log Result
+                  </Link>
+                )}
+                </div>
               );
             })}
           </div>
         )}
-        <p className={`px-1 text-xs ${sub}`}>Scorers, assists and awards are still logged in the Match Log.</p>
+        <p className={`px-1 text-xs ${sub}`}>
+          Results, scorers and awards are in the <Link href="/admin/stats/matches" className="font-semibold text-green-700 dark:text-green-400">Match Log</Link>.
+        </p>
       </div>
     </main>
   );

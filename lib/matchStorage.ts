@@ -421,6 +421,16 @@ export async function setOurGoals(
   return match && below ? "below-credited" : match;
 }
 
+/** Say who scored a goal already in the score, and who set it up ("" for nobody named). */
+export async function nameGoal(matchId: string, goalId: string, scorerId: string, assistId: string): Promise<Match | null> {
+  return edit(matchId, (match) => {
+    const goal = match.goals.find((g) => g.id === goalId);
+    if (!goal) return false;
+    goal.scorerId = scorerId;
+    goal.assistId = scorerId ? assistId : "";
+  });
+}
+
 export async function removeGoal(matchId: string, goalId: string): Promise<Match | null> {
   return edit(matchId, (match) => {
     if (!match.goals.some((g) => g.id === goalId)) return false;
