@@ -406,7 +406,11 @@ export default function HelpManual() {
           <p>
             <B>Changed league or division?</B> Each Full-Time code is for one division, so the team needs a new one:
             put it in Settings → Teams, then tap <B>Sync Now</B> in the Match Log. The old code still answers, but
-            never with a new game; the Match Log warns you when Full-Time has no games to come.
+            never with a new game.
+          </p>
+          <p>
+            <B>Games missing?</B> The hub gets what Full-Time&apos;s public website shows. Some leagues only show games a
+            week or so ahead, even if the Matchday app lists later ones. They arrive once the league shows them.
           </p>
           <p>For friendlies, tournaments, or anything not on Full-Time:</p>
           <Steps>

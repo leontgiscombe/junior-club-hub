@@ -7,7 +7,7 @@
 // Coach Admin → Fixtures) is opened — at most once an hour per team on each
 // device, or straight away with a new code — and on "Sync now".
 import { useCallback, useEffect, useRef, useState } from "react";
-import { parseSnippet, syncWarning, type SyncResult } from "@/lib/faFullTime";
+import { parseSnippet, syncNote, type SyncResult } from "@/lib/faFullTime";
 import Link from "next/link";
 import { ukToday } from "@/lib/fixtureFormat";
 import { useClub, useTeams } from "./ClubProvider";
@@ -150,7 +150,7 @@ export default function FaSync<M>({
   /* eslint-enable react-hooks/set-state-in-effect */
 
   if (!code) return null;
-  const warning = result && !syncing ? syncWarning(result) : "";
+  const note = result && !syncing ? syncNote(result) : null;
 
   return (
     <div className="mb-4 rounded-2xl border border-gray-100 bg-white px-4 py-3 shadow-sm dark:bg-[#1c1c1e] dark:border-white/10">
@@ -169,7 +169,7 @@ export default function FaSync<M>({
                 : `Synced ${ago(result.at)} · ${result.games} game${result.games === 1 ? "" : "s"}` +
                   (result.added || result.updated
                     ? ` (${result.added} added, ${result.updated} updated)`
-                    : warning ? "" : ", all up to date") +
+                    : note ? "" : ", all up to date") +
                   (result.undated ? ` · ${result.undated} with dates to be confirmed` : "") +
                   (result.gone ? ` · ${result.gone} no longer on Full-Time` : "")}
         </p>
@@ -181,9 +181,9 @@ export default function FaSync<M>({
           Sync Now
         </button>
       </div>
-      {warning && (
-        <p role="alert" className="mt-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
-          {warning}{" "}
+      {note && (
+        <p role={note.problem ? "alert" : undefined} className={`mt-2 text-xs ${note.problem ? "font-semibold text-amber-700 dark:text-amber-300" : "text-gray-500 dark:text-gray-400"}`}>
+          {note.text}{" "}
           <Link href="/admin/settings#teams" className="underline">
             Open Settings → Teams
           </Link>

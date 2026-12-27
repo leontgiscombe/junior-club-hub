@@ -133,16 +133,22 @@ export interface SyncResult {
 const NEW_CODE = "If the team has changed league or division, it needs a new Full-Time code.";
 
 /**
- * What a coach should know is wrong with a sync that did get an answer, or "".
+ * What a coach should know about a sync that did get an answer, if anything.
  * A code is for one division: after a move the old one still answers, just
- * never with a new game, which mustn't read as all being well.
+ * never with a new game, which mustn't read as all being well. But some
+ * leagues only show games a week or so ahead, so having none to come is
+ * often just a quiet week: that's a note, not a `problem`.
  */
-export function syncWarning(r: SyncResult): string {
-  if (r.error) return "";
+export function syncNote(r: SyncResult): { text: string; problem: boolean } | null {
+  if (r.error) return null;
   if (r.games === 0) {
-    return r.otherTeam
-      ? `Full-Time's games are for “${r.otherTeam}”, which doesn't match your club's name. Check the Full-Time code, and the club's name in Settings.`
-      : `Full-Time has no games for this team. ${NEW_CODE}`;
+    return {
+      problem: true,
+      text: r.otherTeam
+        ? `Full-Time's games are for “${r.otherTeam}”, which doesn't match your club's name. Check the Full-Time code, and the club's name in Settings.`
+        : `Full-Time isn't showing any games for this team. The league may not have made them public yet. ${NEW_CODE}`,
+    };
   }
-  return r.upcoming === 0 ? `Full-Time has no games to come for this team. ${NEW_CODE}` : "";
+  if (r.upcoming !== 0) return null;
+  return { problem: false, text: `No games to come on Full-Time yet. Some leagues only show them a week or so ahead, and they'll arrive here once they do. ${NEW_CODE}` };
 }

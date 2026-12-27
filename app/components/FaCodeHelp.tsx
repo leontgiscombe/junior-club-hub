@@ -1,7 +1,8 @@
-// How to find a team's FA Full-Time code: Full-Time's Code Snippets page, what
-// to choose there, and which part of the snippet to copy. Under the code box
+// How to find a team's FA Full-Time code: Full-Time's Code Snippets page (which
+// only shows an error to anyone not signed in there, so the link is to the front
+// page), what to choose there, and which part of the snippet to copy. Under the code box
 // in sign-up and Settings → Teams.
-const SNIPPETS = "https://fulltime-admin.thefa.com/CreateCodeSnippet.html";
+const FULL_TIME_ADMIN = "https://fulltime-admin.thefa.com/";
 
 export default function FaCodeHelp({ after }: { after?: string }) {
   return (
@@ -9,16 +10,19 @@ export default function FaCodeHelp({ after }: { after?: string }) {
       <p>To find it:</p>
       <ol className="mt-1 list-decimal space-y-0.5 pl-4">
         <li>
-          Open{" "}
+          Sign in to{" "}
           <a
-            href={SNIPPETS}
+            href={FULL_TIME_ADMIN}
             target="_blank"
             rel="noopener noreferrer"
             className="font-semibold text-green-700 underline dark:text-green-400"
           >
-            Full-Time admin → Media → Code Snippets
+            Full-Time admin
           </a>
           .
+        </li>
+        <li>
+          Open <strong>Media</strong>, then <strong>Code Snippets</strong>. If you can&apos;t see it, ask your league for team admin access.
         </li>
         <li>
           Choose <strong>Team Fixtures/Results</strong>.
