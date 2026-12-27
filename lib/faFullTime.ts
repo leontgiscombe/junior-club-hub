@@ -53,12 +53,17 @@ const clean = (el: Element | undefined) => (el?.textContent ?? "").replace(/\s+/
  * (a team plays once a day): each comes in on that date, marked to be
  * confirmed, and moves when Full-Time gives it its own (the sync goes by
  * Full-Time's id). `undated` counts them.
+ *
+ * `otherTeam` is for when none of the games is the club's: the side in most of
+ * them, which is how Full-Time spells the team the snippet is for ("" if there
+ * were no games).
  */
 export function parseSnippet(
   root: ParentNode,
   clubNames: readonly string[]
-): { fixtures: FaFixture[]; undated: number } {
+): { fixtures: FaFixture[]; undated: number; otherTeam: string } {
   const fixtures: FaFixture[] = [];
+  const others = new Map<string, number>();
   const clubPatterns = clubNames
     .map((name) => name.trim())
     .filter((name) => name && name !== "Your Club")
@@ -84,7 +89,10 @@ export function parseSnippet(
     const homeSide = clean(cells[1]);
     const awaySide = clean(cells[5]);
     const home = isOurClub(homeSide);
-    if (!home && !isOurClub(awaySide)) continue;
+    if (!home && !isOurClub(awaySide)) {
+      for (const side of [homeSide, awaySide]) if (side) others.set(side, (others.get(side) ?? 0) + 1);
+      continue;
+    }
     const fixture: FaFixture = {
       faId,
       date: current.date,
@@ -100,5 +108,47 @@ export function parseSnippet(
     fixtures.push(fixture);
   }
   const undated = fixtures.filter((f) => f.tbc).length;
-  return { fixtures, undated };
+  const otherTeam = fixtures.length ? "" : ([...others].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "");
+  return { fixtures, undated, otherTeam };
+}
+
+/** How a sync went, as the coach's device remembers it. */
+export interface SyncResult {
+  at: number;
+  /** the Full-Time code it was with: a new one is synced straight away */
+  code?: string;
+  games?: number;
+  added?: number;
+  updated?: number;
+  undated?: number;
+  /** games from Full-Time it no longer lists */
+  gone?: number;
+  /** games it lists from today on */
+  upcoming?: number;
+  /** with no games of the club's: how Full-Time spells the team it did list */
+  otherTeam?: string;
+  error?: string;
+}
+
+const NEW_CODE = "If the team has changed league or division, it needs a new Full-Time code.";
+
+/**
+ * What a coach should know about a sync that did get an answer, if anything.
+ * A code is for one division: after a move the old one still answers, just
+ * never with a new game, which mustn't read as all being well. But some
+ * leagues only show games a week or so ahead, so having none to come is
+ * often just a quiet week: that's a note, not a `problem`.
+ */
+export function syncNote(r: SyncResult): { text: string; problem: boolean } | null {
+  if (r.error) return null;
+  if (r.games === 0) {
+    return {
+      problem: true,
+      text: r.otherTeam
+        ? `Full-Time's games are for “${r.otherTeam}”, which doesn't match your club's name. Check the Full-Time code, and the club's name in Settings.`
+        : `Full-Time isn't showing any games for this team. The league may not have made them public yet. ${NEW_CODE}`,
+    };
+  }
+  if (r.upcoming !== 0) return null;
+  return { problem: false, text: `No games to come on Full-Time yet. Some leagues only show them a week or so ahead, and they'll arrive here once they do. ${NEW_CODE}` };
 }

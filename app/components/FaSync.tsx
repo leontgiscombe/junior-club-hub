@@ -5,22 +5,13 @@
 // (Full-Time blocks servers), the games are read out of it and sent to the
 // match log to add or update. It runs by itself when a team's match log (or
 // Coach Admin → Fixtures) is opened — at most once an hour per team on each
-// device — and on "Sync now".
+// device, or straight away with a new code — and on "Sync now".
 import { useCallback, useEffect, useRef, useState } from "react";
-import { parseSnippet, type FaFixture } from "@/lib/faFullTime";
+import { parseSnippet, syncNote, type SyncResult } from "@/lib/faFullTime";
+import Link from "next/link";
+import { ukToday } from "@/lib/fixtureFormat";
 import { useClub, useTeams } from "./ClubProvider";
 import { CLUB } from "@/club.config";
-
-interface SyncResult {
-  at: number;
-  games?: number;
-  added?: number;
-  updated?: number;
-  undated?: number;
-  /** games from Full-Time it no longer lists */
-  gone?: number;
-  error?: string;
-}
 
 const AUTO_EVERY_MS = 60 * 60 * 1000;
 const storageKey = (team: string) => `${CLUB.storagePrefix}:fa-sync:${team}`;
@@ -45,7 +36,7 @@ function saveResult(team: string, result: SyncResult) {
 function loadSnippet(
   code: string,
   clubNames: readonly string[]
-): Promise<{ fixtures: FaFixture[]; undated: number }> {
+): Promise<ReturnType<typeof parseSnippet>> {
   return new Promise((resolve, reject) => {
     const frame = document.createElement("iframe");
     frame.setAttribute("aria-hidden", "true");
@@ -112,7 +103,7 @@ export default function FaSync<M>({
     setSyncing(true);
     let next: SyncResult;
     try {
-      const { fixtures, undated } = await loadSnippet(code, [
+      const { fixtures, undated, otherTeam } = await loadSnippet(code, [
         club.faClubName,
         club.name,
         club.fullName,
@@ -128,11 +119,14 @@ export default function FaSync<M>({
       if (data.added || data.updated) onSynced?.({ added: data.added ?? 0, updated: data.updated ?? 0 });
       next = {
         at: Date.now(),
+        code,
         games: fixtures.length,
         added: data.added,
         updated: data.updated,
         undated,
         gone: data.gone ?? 0,
+        upcoming: fixtures.filter((f) => f.date >= ukToday()).length,
+        otherTeam,
       };
     } catch (err) {
       next = { at: Date.now(), error: err instanceof Error ? err.message : "Sync failed" };
@@ -147,41 +141,54 @@ export default function FaSync<M>({
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (!code) return;
-    const last = readResult(team);
+    const saved = readResult(team);
+    // a result from another code says nothing about this one
+    const last = saved?.code && saved.code !== code ? null : saved;
     setResult(last);
     if (!last || last.error || last.games === 0 || Date.now() - last.at > AUTO_EVERY_MS) sync();
   }, [team, code, sync]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   if (!code) return null;
+  const note = result && !syncing ? syncNote(result) : null;
 
   return (
-    <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-gray-100 bg-white px-4 py-3 shadow-sm dark:bg-[#1c1c1e] dark:border-white/10">
-      <p className="min-w-0 text-xs text-gray-600 dark:text-gray-300">
-        <span className="font-semibold text-gray-800 dark:text-gray-100">🔄 {label ?? "Fixtures from FA Full-Time"}</span>
-        <br />
-        {syncing
-          ? "Checking Full-Time…"
-          : !result
-            ? "Not synced yet."
-            : result.error
-              ? `Couldn't sync ${ago(result.at)} — ${result.error}.`
-              : result.games === 0
-                ? `No fixtures matched the club name in Full-Time ${ago(result.at)} — check the club name in Settings.`
-              : `Synced ${ago(result.at)} · ${result.games} game${result.games === 1 ? "" : "s"}` +
-                (result.added || result.updated
-                  ? ` (${result.added} added, ${result.updated} updated)`
-                  : ", all up to date") +
-                (result.undated ? ` · ${result.undated} with dates to be confirmed` : "") +
-                (result.gone ? ` · ${result.gone} no longer on Full-Time` : "")}
-      </p>
-      <button
-        onClick={sync}
-        disabled={syncing}
-        className="shrink-0 cursor-pointer rounded-xl border border-gray-200 px-3 py-2 text-xs font-bold text-gray-700 hover:border-green-400 hover:text-green-700 disabled:opacity-40 dark:text-gray-200 dark:border-white/15"
-      >
-        Sync Now
-      </button>
+    <div className="mb-4 rounded-2xl border border-gray-100 bg-white px-4 py-3 shadow-sm dark:bg-[#1c1c1e] dark:border-white/10">
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 text-xs text-gray-600 dark:text-gray-300">
+          <span className="font-semibold text-gray-800 dark:text-gray-100">🔄 {label ?? "Fixtures from FA Full-Time"}</span>
+          <br />
+          {syncing
+            ? "Checking Full-Time…"
+            : !result
+              ? "Not synced yet."
+              : result.error
+                ? <span className="font-semibold text-red-600 dark:text-red-400">{`Couldn't sync ${ago(result.at)} — ${result.error}.`}</span>
+                : result.games === 0
+                  ? `Checked ${ago(result.at)} · no games`
+                : `Synced ${ago(result.at)} · ${result.games} game${result.games === 1 ? "" : "s"}` +
+                  (result.added || result.updated
+                    ? ` (${result.added} added, ${result.updated} updated)`
+                    : note ? "" : ", all up to date") +
+                  (result.undated ? ` · ${result.undated} with dates to be confirmed` : "") +
+                  (result.gone ? ` · ${result.gone} no longer on Full-Time` : "")}
+        </p>
+        <button
+          onClick={sync}
+          disabled={syncing}
+          className="shrink-0 cursor-pointer rounded-xl border border-gray-200 px-3 py-2 text-xs font-bold text-gray-700 hover:border-green-400 hover:text-green-700 disabled:opacity-40 dark:text-gray-200 dark:border-white/15"
+        >
+          Sync Now
+        </button>
+      </div>
+      {note && (
+        <p role={note.problem ? "alert" : undefined} className={`mt-2 text-xs ${note.problem ? "font-semibold text-amber-700 dark:text-amber-300" : "text-gray-500 dark:text-gray-400"}`}>
+          {note.text}{" "}
+          <Link href="/admin/settings#teams" className="underline">
+            Open Settings → Teams
+          </Link>
+        </p>
+      )}
     </div>
   );
 }
