@@ -3,7 +3,7 @@
 // Brings a coach's teams' fixtures in from FA Full-Time in the background,
 // whichever page they open the app on. Some leagues only show games a week
 // ahead and Full-Time blocks servers, so it has to be a coach's own device
-// (faSyncRun.ts): this saves them having to open the Match Log for it. A few
+// (faSyncRun.ts): this saves them having to open Fixtures for it. A few
 // seconds after the app opens or comes back to the front, one team at a time,
 // and only a team this device hasn't synced for a few hours.
 import { usePathname, useRouter } from "next/navigation";
@@ -14,8 +14,8 @@ import { lastSync, syncTeam } from "./faSyncRun";
 
 const EVERY_MS = 3 * 60 * 60 * 1000;
 const AFTER_MS = 4000;
-// these sync their own teams as they're opened, and show how it went
-const SYNC_THEMSELVES = /^\/admin\/(stats\/matches|fixtures)$/;
+// this syncs its own teams as it's opened, and shows how it went
+const SYNCS_ITSELF = "/admin/fixtures";
 
 export default function FaAutoSync({ teams }: { teams: { slug: string; code: string }[] }) {
   const club = useClub();
@@ -38,7 +38,7 @@ export default function FaAutoSync({ teams }: { teams: { slug: string; code: str
       going = true;
       let changed = false;
       for (const { slug, code } of list) {
-        if (stopped || document.hidden || SYNC_THEMSELVES.test(pathNow.current)) break;
+        if (stopped || document.hidden || pathNow.current === SYNCS_ITSELF) break;
         const last = lastSync(slug, code);
         if (last && Date.now() - last.at < EVERY_MS) continue;
         const { result } = await syncTeam(slug, code, names, SESSION_KEY);

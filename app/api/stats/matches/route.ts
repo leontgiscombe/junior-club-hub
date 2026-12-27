@@ -11,6 +11,8 @@
 //                                 — change a fixture's details, leaving
 //                                   everything logged against it alone
 //          action "add-goal"      { scorerId, assistId? }
+//          action "name-goal"     { goalId, scorerId, assistId? } — who scored a
+//                                   goal already in the score ("" for not known)
 //          action "remove-goal"   { goalId }
 //          action "opponent-goals"{ opponentGoals }
 //          action "our-goals"     { ourGoals } — set our score directly, for a
@@ -40,6 +42,7 @@ import {
   deleteMatch,
   getMatch,
   listMatches,
+  nameGoal,
   removeGoal,
   setAppearances,
   setAward,
@@ -197,6 +200,20 @@ export async function PATCH(request: Request) {
     }
     if (!(await inSquad(scorerId)) || (assistId && !(await inSquad(assistId)))) return notInSquad();
     match = await addGoal(matchId, scorerId, assistId);
+  } else if (action === "name-goal") {
+    const goalId = String(body.goalId ?? "");
+    const scorerId = String(body.scorerId ?? "");
+    const assistId = String(body.assistId ?? "");
+    if (!goalId) return NextResponse.json({ error: "Missing goalId" }, { status: 400 });
+    if (assistId && assistId === scorerId) {
+      return NextResponse.json({ error: "A player cannot assist their own goal" }, { status: 400 });
+    }
+    // someone who's left since may still be named on it
+    const goal = (await getMatch(matchId))?.goals.find((g) => g.id === goalId);
+    for (const id of [scorerId, assistId]) {
+      if (id && id !== goal?.scorerId && id !== goal?.assistId && !(await inSquad(id))) return notInSquad();
+    }
+    match = await nameGoal(matchId, goalId, scorerId, assistId);
   } else if (action === "remove-goal") {
     const goalId = String(body.goalId ?? "");
     if (!goalId) {

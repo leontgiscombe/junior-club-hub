@@ -239,7 +239,9 @@ export function ScoreEditor({ matchId, us, them, logged, teamName, opponent }: {
       <button type="button" disabled={busy || ours === "" || theirs === ""} onClick={save} className="press rounded-2xl bg-green-700 py-3 text-sm font-bold text-white disabled:opacity-50">
         {busy ? "Saving…" : logged ? "Update result" : "Save result"}
       </button>
-      <p className="text-center text-xs text-gray-500 dark:text-gray-400">Scorers, assists and awards are added in the Match Log.</p>
+      <Link href={`/admin/stats/matches#match-${matchId}`} className="flex min-h-11 items-center justify-center text-center text-sm font-semibold text-green-700 dark:text-green-400">
+        Add scorers, assists and awards
+      </Link>
     </div>
   );
 }
