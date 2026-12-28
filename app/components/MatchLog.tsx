@@ -742,14 +742,6 @@ export default function MatchLog() {
           </p>
         )}
 
-        {/* games moved out of here at the end of December 2026: said for the first few weeks */}
-        {account && !selectedId && todayStr < "2027-01-25" && (
-          <p className="mb-4 rounded-2xl bg-green-50 px-4 py-3 text-sm text-green-900 dark:bg-green-400/10 dark:text-green-200">
-            Upcoming games, adding a game and Sync Now have moved to{" "}
-            <Link href={fixturesHref} className="font-bold underline">Fixtures</Link>.
-          </p>
-        )}
-
         {/* kicked off, with no score yet */}
         {!selectedId && view === "results" && needs.length > 0 && (
           <section className="mb-6">

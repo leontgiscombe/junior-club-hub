@@ -25,7 +25,7 @@ const appStoreUrl = () => process.env.APP_STORE_URL?.trim() || APP_STORE_LINK;
 // screens from the app (public/site/), with what each shows
 const SCREENS = [
   ["/site/home.jpg", "Home", "What's next for your team, the last result and your shortcuts."],
-  ["/site/match-log.jpg", "Match Log", "Fixtures from FA Full-Time; scores, scorers and awards in a few taps."],
+  ["/site/match-log.jpg", "Match Log", "Every result in a few taps: the score, who scored, the awards and who played."],
   ["/site/training.jpg", "Training Hub", "The players' own app: how we play, quizzes and skill challenges."],
   ["/site/coach-admin.jpg", "Coach Admin", "Every coach's tool in one place."],
 ];
